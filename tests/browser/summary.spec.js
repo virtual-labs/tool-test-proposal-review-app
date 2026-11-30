@@ -4,7 +4,7 @@ test('all roles can view both summary tables and filter by set on desktop and mo
  for(const [email,role] of [['ldc@example.com','LDC'],['ldc@example.com','PIC'],['assistant@example.com','Assistant Reviewer']]){
   await request.post('/__test/reset?sets=true');await login(page,email);
   if(role==='PIC')await page.locator('#roleSelector').selectOption('PIC');
-  if(role==='PIC'){await expect(page.locator('#summaryBtn')).toHaveCount(0);continue;}
+  if(role==='PIC'){await page.locator('#summaryBtn').click();await expect(page.locator('#picSummaryPage')).toBeVisible();continue;}
   await page.locator('#summaryBtn').click();
   const domain=page.getByRole('table',{name:'Domain-wise Summary'}),institutes=page.getByRole('table',{name:'Institute-wise Summary'});
   await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveCount(2);

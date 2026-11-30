@@ -92,7 +92,7 @@ test('Admin selected card is read-only and its compact Set filter preserves the 
  await table.locator('tbody [data-column="Remarks"] button').click();await expect(page.getByRole('dialog')).toContainText('Ready');await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();await expect(table.getByRole('columnheader',{name:'Overall Score'})).toHaveCount(0);
  await expect(table.getByRole('textbox')).toHaveCount(0);await expect(page.getByRole('button',{name:'Save Selections'})).toHaveCount(0);
  await expect(page.locator('#selectionBtn')).toHaveCount(0);
- await expect(page.locator('#summaryBtn')).toHaveCount(0);await expect(page.locator('#adminFilterPanel').getByRole('combobox',{name:'Set',exact:true})).toHaveCount(0);
+ await expect(page.locator('#summaryBtn')).toBeVisible();await expect(page.locator('#adminFilterPanel').getByRole('combobox',{name:'Set',exact:true})).toHaveCount(0);
  await expect(page.locator('.review-download-toolbar').getByRole('combobox',{name:'Set',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/^Reviewed Proposals/}).click();const status=page.getByRole('combobox',{name:'Selection Status',exact:true});await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('Yes');
  await expect(status.locator('option')).toHaveText(['All','Selected','Not Selected','On Hold']);
@@ -102,5 +102,5 @@ test('Admin selected card is read-only and its compact Set filter preserves the 
  const proposal=page.locator('#viewPage').getByRole('link',{name:'View Proposal'}),download=page.locator('#downloadViewedReview');
  for(const width of [1280,390]){await page.setViewportSize({width,height:900});const a=await proposal.boundingBox(),b=await download.boundingBox();expect(Math.abs(a.height-b.height)).toBeLessThan(2);if(width===1280)expect(Math.abs(a.y-b.y)).toBeLessThan(2);for(const property of ['font-size','padding','background-color'])expect(await download.evaluate((e,p)=>getComputedStyle(e).getPropertyValue(p),property)).toEqual(await proposal.evaluate((e,p)=>getComputedStyle(e).getPropertyValue(p),property));}
  const pdf=page.waitForEvent('download');await download.click();expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
- await page.evaluate(()=>sessionStorage.setItem('portal-view:v1:'+JSON.stringify(['ldc@example.com','PIC'])+':dashboard',JSON.stringify('summary')));await page.reload();await expect(page.locator('#adminPage')).toBeVisible();await expect(page.locator('#summaryBtn')).toHaveCount(0);
+ await page.evaluate(()=>sessionStorage.setItem('portal-view:v1:'+JSON.stringify(['ldc@example.com','PIC'])+':dashboard',JSON.stringify('summary')));await page.reload();await expect(page.locator('#picSummaryPage')).toBeVisible();await expect(page.locator('#summaryBtn')).toBeVisible();
  });
