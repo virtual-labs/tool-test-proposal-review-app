@@ -247,3 +247,7 @@ Refresh and browser reload reset all filters, while retaining the dashboard and 
 ## PIC dashboard update — 30 November 2026
 
 PIC navigation contains PIC Dashboard and Rank Dashboard; Summary Dashboard is no longer shown or restored for PIC. LDC Summary access remains. PIC Reviewed Proposals now shows read-only Selected and a Selection Status filter (All, Selected/Yes, Not Selected/No, On Hold). Other cards do not show that filter. Set moves from the top panel to the proposal-table toolbar. The View Review PDF download action uses the same button styling as View Proposal.
+
+## PIC institute and domain summaries
+
+PIC Dashboard includes Institute Summary followed by a compact Domain-wise Summary. Both show Submitted, Selected, On Hold and Not Selected rows, with proposal counts and sums of No. of Experiments. Submitted counts all matching institute proposals, including pending and undecided. Selection rows use saved Yes, On Hold and No; undecided choices are excluded from those three rows. The tables follow Domain and Set only, not review Status, Selection Status or the active card. Missing/invalid experiment counts are flagged as incomplete. getAdminData returns picSummary only for PIC, scopes by the proposal institute, and excludes review records without a corresponding proposal. Domain groups are alphabetical; status order is fixed. No new sheet columns or environment settings are needed. These sections do not restore the removed portal-wide Summary Dashboard for PIC.

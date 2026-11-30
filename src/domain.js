@@ -602,7 +602,21 @@ function getAdminData(token, filters) {
     visibleReviewers.sort((a,b) => a.name.localeCompare(b.name, 'en', {sensitivity:'base'}));
     domains.sort((a,b) => a.name.localeCompare(b.name, 'en', {sensitivity:'base'}));
   }
-  return {all: all, domains: domains, reviewers: visibleReviewers, filterOptions: options};
+  let picSummary;
+  if(user.role==='PIC'){
+    const proposalIds=new Set(table_(db,CONFIG.PROPOSALS_SHEET,HEADERS.Proposals).rows.map(p=>text_(p['Proposal ID'])));
+    const summaryEntries=source.filter(e=>proposalIds.has(e.summary.id)&&matchesSet(e.summary,filters.set)&&(!domain||normalized_(e.summary.domain)===domain));
+    const aggregate=items=>[['Submitted',null],['Selected','Yes'],['On Hold','On Hold'],['Not Selected','No']].map(([status,selection])=>{
+      const matching=items.filter(e=>selection===null||e.summary.selected===selection);
+      let experiments=0,missingExperiments=0;
+      for(const e of matching){const raw=text_(e.proposal['No. of Experiments']),count=Number(raw);if(raw&&Number.isSafeInteger(count)&&count>=0)experiments+=count;else missingExperiments++;}
+      return {status,proposals:matching.length,experiments,missingExperiments};
+    });
+    const groups=new Map();
+    for(const entry of summaryEntries){const name=text_(entry.summary.domain)||'Not configured',key=normalized_(name);if(!groups.has(key))groups.set(key,{name,entries:[]});groups.get(key).entries.push(entry);}
+    picSummary={institute:aggregate(summaryEntries),domains:[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)).flatMap(group=>aggregate(group.entries).map(row=>({...row,domain:group.name})))};
+  }
+  return {all: all, domains: domains, reviewers: visibleReviewers, filterOptions: options,...(picSummary?{picSummary}:{})};
 }
 
 function historyDate_(value) {

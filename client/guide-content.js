@@ -266,6 +266,16 @@ export const roleGuides={
       ]
     },
     {
+      "title": "Institute and domain summaries in *PIC Dashboard*",
+      "points": [
+        "*Institute Summary*: view four rows—Submitted, Selected, On Hold and Not Selected—with proposal and experiment counts for your institute. Submitted means all institute proposals, including pending reviews and undecided selections.",
+        "*Domain-wise Summary*: see the same four rows grouped under each domain. The domain name appears at the start of its group to keep the table compact.",
+        "Selected counts saved Yes choices, On Hold counts saved On Hold choices, and Not Selected counts saved No choices. Undecided (-) proposals count only in Submitted, so the three decision rows may not add up to Submitted.",
+        "Experiments are summed from the proposals in each row: two selected proposals with 8 and 10 experiments show 18. Missing or invalid experiment counts are flagged as incomplete.",
+        "Both summaries follow *Domain* and *Set*. Review *Status*, *Selection Status* and card choices do not change these totals. Other institutes are excluded. The existing proposal cards, *Domain Progress* and *Reviewer Progress* remain available."
+      ]
+    },
+    {
       "title": "*Rank Dashboard*",
       "points": [
         "*Ranked Proposals*: view saved rankings for your institute. Use *View Review*, *View Proposal* and the justification *View* control to inspect supporting information.",

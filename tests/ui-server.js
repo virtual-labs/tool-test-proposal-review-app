@@ -1,3 +1,5 @@
+import {picSummaryTables} from './pic-summary-fixture.js';
+import {payload} from './fixtures.js';
 // Test-only server. The mailbox exists only here, never in the deployed API.
 import {MemorySheets,MemoryCoordination,settings as base} from './fixtures.js';
 import {Auth} from '../src/auth.js';
@@ -35,6 +37,7 @@ const server=await createPortalServer(handler,{beforeRequest:async(req,res)=>{
       const rows=sheets.data.sheets.find(s=>s.properties.title==='Proposals').data[0].rowData;
       for(let i=3;i<=40;i++){const row=structuredClone(rows[1]);row.values[0]={effectiveValue:{stringValue:'A_P'+i}};rows.push(row);}
     }
+    if(url.searchParams.get('picSummary')==='true')sheets.data=payload(picSummaryTables());
     res.end('reset');return true;
   }
   if(url.pathname==='/__test/clear-limits'&&req.method==='POST'){
