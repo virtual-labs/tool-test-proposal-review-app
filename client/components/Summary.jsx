@@ -3,12 +3,12 @@ import React from 'react';
 import {SetFilter,Table} from './Common.jsx';
 import {useResource} from '../hooks.js';
 
-function TotalRow({rows,columns}){
+function TotalRow({rows,columns,labelColumns=2}){
   const total=rows.reduce((sum,row)=>{
     for(const key of ['labs','experiments','missingExperiments','reviewed','pending','selectedLabs','selectedExperiments','missingSelectedExperiments','onHoldLabs','onHoldExperiments','missingOnHoldExperiments','notSelectedLabs','notSelectedExperiments','missingNotSelectedExperiments'])sum[key]+=row[key]||0;
     return sum;
   },{labs:0,experiments:0,missingExperiments:0,reviewed:0,pending:0,selectedLabs:0,selectedExperiments:0,missingSelectedExperiments:0,onHoldLabs:0,onHoldExperiments:0,missingOnHoldExperiments:0,notSelectedLabs:0,notSelectedExperiments:0,missingNotSelectedExperiments:0});
-  return <tr><th scope="row" colSpan={2}>Total</th>{columns.map(c=><td key={c.key}><strong>{c.render?c.render(total):total[c.key]}</strong></td>)}</tr>;
+  return <tr><th scope="row" colSpan={labelColumns}>Total</th>{columns.map(c=><td key={c.key}><strong>{c.render?c.render(total):total[c.key]}</strong></td>)}</tr>;
 }
 
 function SummaryTable({tableKey,title,label,revision,onError,busy}){
@@ -21,4 +21,24 @@ function SummaryTable({tableKey,title,label,revision,onError,busy}){
 
 export function Summary(props){
   return <section id="summaryPage"><div className="dashboard-intro"><h2>Summary Dashboard</h2><p className="muted">Portal-wide proposal totals by domain and institute. Each Proposal ID counts as one lab. Pending includes saved drafts.</p></div>{[['domains','Domain-wise Summary','Domain'],['institutes','Institute-wise Summary','Institute']].map(([key,title,label])=><SummaryTable key={key} tableKey={key} title={title} label={label} {...props}/>)}</section>;
+}
+
+export function AdminSummary({group,revision,onError,busy}){
+  const label=group==='domains'?'Domain':'Institute',title=label+' Summary';
+  const [filters,setFilters]=useViewState('admin-summary:'+group+':filters',{});
+  const {data,loading}=useResource('getSummaryData',[filters],revision,onError);
+  const rows=data?.[group]||[];
+  return <section className="admin-summary" id={group==='domains'?'domainSummaryPage':'instituteSummaryPage'}>
+    <div className="dashboard-intro summary-table-heading"><div><h2>{title}</h2><p className="muted">Portal-wide totals. Selected counts Yes, Not Selected counts No, and On Hold counts On Hold. Undecided proposals are included only in totals.</p></div><SetFilter value={filters.set} onChange={set=>setFilters({set})} busy={busy||loading}/></div>
+    {loading?<p role="status">Loading summary…</p>:data&&['Proposals','Experiments'].map(unit=>{
+      const experiments=unit==='Experiments';
+      const columns=[
+        {key:experiments?'experiments':'labs',label:'Total '+unit,missing:'missingExperiments'},
+        {key:experiments?'selectedExperiments':'selectedLabs',label:'Number of '+unit+' Selected',missing:'missingSelectedExperiments'},
+        {key:experiments?'notSelectedExperiments':'notSelectedLabs',label:'Number of '+unit+' Not Selected',missing:'missingNotSelectedExperiments'},
+        {key:experiments?'onHoldExperiments':'onHoldLabs',label:'Number of '+unit+' On Hold',missing:'missingOnHoldExperiments'}
+      ].map(column=>({...column,render:row=><>{row[column.key]}{experiments&&row[column.missing]>0&&<span className="muted small"> (incomplete: {row[column.missing]} proposal(s) missing a valid count)</span>}</>}));
+      return <section className="card proposal-region" key={unit}><div className="proposal-sticky-tools"><h3>{unit}</h3></div><Table label={title+' — '+unit} rows={rows} columns={[{key:'name',label},...columns]} footer={<TotalRow rows={rows} columns={columns} labelColumns={1}/>}/></section>;
+    })}
+  </section>;
 }

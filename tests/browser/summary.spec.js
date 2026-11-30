@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 async function login(page,email){await page.goto('/');await page.locator('#email').fill(email);await page.locator('#sendBtn').click();await expect(page.locator('#otpForm')).toBeVisible();const {code}=await(await page.request.get('/__test/mailbox?email='+encodeURIComponent(email))).json();await page.locator('#otp').fill(code);await page.locator('#verifyBtn').click();await expect(page.locator('#appNav')).toBeVisible();}
 test('all roles can view both summary tables and filter by set on desktop and mobile',async({page,request})=>{
- for(const [email,role] of [['admin@example.com','Admin'],['ldc@example.com','LDC'],['ldc@example.com','PIC'],['assistant@example.com','Assistant Reviewer']]){
+ for(const [email,role] of [['ldc@example.com','LDC'],['ldc@example.com','PIC'],['assistant@example.com','Assistant Reviewer']]){
   await request.post('/__test/reset?sets=true');await login(page,email);
   if(role==='PIC')await page.locator('#roleSelector').selectOption('PIC');
   if(role==='PIC'){await expect(page.locator('#summaryBtn')).toHaveCount(0);continue;}
@@ -28,5 +28,29 @@ test('all roles can view both summary tables and filter by set on desktop and mo
   for(const reload of [async()=>page.locator('#refreshBtn').click(),async()=>page.reload()]){await domainSet.selectOption('A');await instituteSet.selectOption('B');await reload();await expect(domainSet).toHaveValue('');await expect(instituteSet).toHaveValue('');await expect(domain.locator('tfoot td').first()).toHaveText('2');await expect(institutes.locator('tfoot td').first()).toHaveText('2');}
   await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.setViewportSize({width:1280,height:900});
   await page.locator('#logoutBtn').click();
+ }
+});
+
+
+test('Admin has separate domain and institute summaries with proposal and experiment tables',async({page,request})=>{
+ await request.post('/__test/reset?sets=true');await login(page,'admin@example.com');
+ await expect(page.locator('#summaryBtn')).toHaveCount(0);
+ for(const [button,label,groups] of [['domainSummaryBtn','Domain',1],['instituteSummaryBtn','Institute',2]]){
+  await page.locator('#'+button).click();
+  const proposals=page.getByRole('table',{name:label+' Summary — Proposals',exact:true});
+  const experiments=page.getByRole('table',{name:label+' Summary — Experiments',exact:true});
+  await expect(page.getByRole('table')).toHaveCount(2);
+  await expect(proposals.locator('thead th')).toHaveText([label+' ↕','Total Proposals ↕','Number of Proposals Selected ↕','Number of Proposals Not Selected ↕','Number of Proposals On Hold ↕']);
+  await expect(experiments.locator('thead th')).toHaveText([label+' ↕','Total Experiments ↕','Number of Experiments Selected ↕','Number of Experiments Not Selected ↕','Number of Experiments On Hold ↕']);
+  await expect(proposals.locator('tbody tr')).toHaveCount(groups);
+  await expect(proposals.locator('tfoot td')).toHaveText(['2','0','0','0']);
+  await expect(experiments.locator('tfoot td')).toHaveText(['4 (incomplete: 1 proposal(s) missing a valid count)','0','0','0']);
+  const filter=page.getByRole('combobox',{name:'Set',exact:true});await filter.selectOption('A');
+  await expect(proposals.locator('tfoot td')).toHaveText(['1','0','0','0']);await expect(experiments.locator('tfoot td')).toHaveText(['4','0','0','0']);
+  await filter.selectOption('B');await expect(proposals.locator('tfoot td')).toHaveText(['1','0','0','0']);await expect(experiments).toContainText('incomplete: 1');
+  await page.locator('#refreshBtn').click();await expect(filter).toHaveValue('');await expect(proposals.locator('tfoot td').first()).toHaveText('2');
+  await page.reload();await expect(proposals).toBeVisible();
+  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'test-results/admin-'+label.toLowerCase()+'-summary-mobile.png',fullPage:true});await page.setViewportSize({width:1280,height:900});
  }
 });

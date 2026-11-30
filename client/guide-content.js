@@ -29,8 +29,8 @@ export const roleGuides={
       "title": "*My Selection Dashboard*",
       "points": [
         "*Reviewed Proposals*: see all your completed reviews, including Yes, No, On Hold and undecided (-) choices. This is where you edit Selected and Remarks.",
-        "Choose Yes, No, On Hold or - in Selected, then click *Submit Selections*. Saved Yes choices appear in the *Selected Proposals* cards. Saving another choice removes the proposal from those cards.",
-        "For Remarks, click *Add* or *View/Edit*. Click *Submit* in the popup, then *Submit Selections* to save. Remarks are optional and separate from Rank Justification. Clear and submit the text to remove a remark; cancelling the popup discards its changes.",
+        "Choose Yes, No, On Hold or - in Selected, then click *Save Selections*. Saved Yes choices appear in the *Selected Proposals* cards. Saving another choice removes the proposal from those cards.",
+        "For Remarks, click *Add* or *View/Edit*. Click *Submit* in the popup, then *Save Selections* to save. Remarks are optional and separate from Rank Justification. Clear and submit the text to remove a remark; cancelling the popup discards its changes.",
         "*Shared Reviews*: read reviews shared by other active LDCs in your domain. Use *View Review* or *Download Selected Reviews*. These are read-only and do not become your assignments.",
         "Use *Set* to narrow the list. Switching cards preserves pending edits. Save your changes before sharing or leaving."
       ]
@@ -50,7 +50,7 @@ export const roleGuides={
       "title": "*Summary Dashboard*",
       "points": [
         "*Domain-wise Summary*: compare proposal and experiment totals across domains.",
-        "*Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for Admin, LDC and Assistant Reviewer users.",
+        "*Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for LDC and Assistant Reviewer users.",
         "Each table shows Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals, Selected Experiments, On Hold Proposals, On Hold Experiments, Not Selected Proposals and Not Selected Experiments, followed by a Total row.",
         "Use the *Set* filter beside either table heading. Each filter works independently: changing one updates only that table and its Total row. Choose All sets to reset that table.",
         "Selected totals count saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) choices belong to none of these three groups. Pending includes drafts. Missing or invalid experiment counts are marked incomplete. These totals do not grant access to private reviews."
@@ -126,7 +126,7 @@ export const roleGuides={
       "title": "*Summary Dashboard*",
       "points": [
         "*Domain-wise Summary*: compare proposal and experiment totals across domains.",
-        "*Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for Admin, LDC and Assistant Reviewer users.",
+        "*Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for LDC and Assistant Reviewer users.",
         "Each table shows Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals, Selected Experiments, On Hold Proposals, On Hold Experiments, Not Selected Proposals and Not Selected Experiments, followed by a Total row.",
         "Use the *Set* filter beside either table heading. Each filter works independently: changing one updates only that table and its Total row. Choose All sets to reset that table.",
         "Selected totals count saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) choices belong to none of these three groups. Pending includes drafts. Missing or invalid experiment counts are marked incomplete. These totals do not grant access to private reviews."
@@ -200,13 +200,12 @@ export const roleGuides={
       ]
     },
     {
-      "title": "*Summary Dashboard*",
+      "title": "*Domain Summary* and *Institute Summary*",
       "points": [
-        "*Domain-wise Summary*: compare proposal and experiment totals across domains.",
-        "*Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for Admin, LDC and Assistant Reviewer users.",
-        "Each table shows Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals, Selected Experiments, On Hold Proposals, On Hold Experiments, Not Selected Proposals and Not Selected Experiments, followed by a Total row.",
-        "Use the *Set* filter beside either table heading. Each filter works independently: changing one updates only that table and its Total row. Choose All sets to reset that table.",
-        "Selected totals count saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) choices belong to none of these three groups. Pending includes drafts. Missing or invalid experiment counts are marked incomplete. These totals do not grant access to private reviews."
+        "Open Domain Summary or Institute Summary to compare portal-wide totals grouped by domain or institute.",
+        "Each page has separate Proposals and Experiments tables showing Total, Selected, Not Selected and On Hold counts, followed by a Total row.",
+        "The Set filter applies to both tables on that page. Selected counts saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) proposals are included only in totals.",
+        "Missing or invalid experiment counts are marked incomplete. These summaries do not grant access to private reviews."
       ]
     },
     {

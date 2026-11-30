@@ -9,7 +9,7 @@ Reviewed against repository source on 24 November 2026. This describes implement
 | LDC | My Workspace, My Rank Dashboard, My Selection Dashboard, Domain Dashboard and Summary Dashboard; My Assistant Reviewers Dashboard when assistant assignments exist. Saves drafts and submits assigned final reviews. Detailed final-review access covers own submissions and reviews explicitly shared by other active LDCs in the same domain. |
 | Assistant Reviewer | Assigned, Draft and Submitted to LDC cards. Saves own answers and hands them to the assigned LDC; cannot overwrite an existing LDC draft. Can view an assigned final review but cannot download final-review PDFs. |
 | PIC | Institute-scoped PIC Dashboard and Rank Dashboard. Domain, Status and Set filters; Reviewed/Pending/Selected cards above the PIC filter panel. |
-| Admin | Review Dashboard, Reviewer Dashboard, Rank Dashboard, User Dashboard and Summary Dashboard. No My Selection Dashboard or Proposal Dashboard. Review/Rank monitoring has Domain, Institute and Reviewer filters; no Status filter. Reviewer Dashboard includes Domain, Institute, Reviewer and Set filters. |
+| Admin | Review Dashboard, Reviewer Dashboard, Rank Dashboard, User Dashboard, Domain Summary and Institute Summary. No My Selection Dashboard or Proposal Dashboard. Review/Rank monitoring has Domain, Institute and Reviewer filters; no Status filter. Reviewer Dashboard includes Domain, Institute, Reviewer and Set filters. |
 
 PIC/LDC dual-role users switch Active Role. Access checks still run on the server: displaying the reviewer name does not grant additional review access.
 
@@ -65,7 +65,7 @@ Both Summary Dashboard tables include a Total row at the bottom. Totals follow t
 
 ## LDC proposal selection
 
-My Selection Dashboard has a Selected column with Yes, No, On Hold and - choices (default -). Choose values and click Submit Selections to save. Only the author of a completed review can change its selection; historical rows without a completed-review record are not editable. Domain Dashboard → Selected Proposals shows saved Yes choices across the domain and follows the Set filter. Submit No, On Hold or - to remove a proposal from that card. Selection does not change review status or rankings. Download checkboxes remain separate. Unsaved choices persist across Set filters and card changes; navigation warns before discarding them. Same-account session recovery can restore them.
+My Selection Dashboard has a Selected column with Yes, No, On Hold and - choices (default -). Choose values and click Save Selections to save. Only the author of a completed review can change its selection; historical rows without a completed-review record are not editable. Domain Dashboard → Selected Proposals shows saved Yes choices across the domain and follows the Set filter. Submit No, On Hold or - to remove a proposal from that card. Selection does not change review status or rankings. Download checkboxes remain separate. Unsaved choices persist across Set filters and card changes; navigation warns before discarding them. Same-account session recovery can restore them.
 
 The saveProposalSelections write action uses the existing Sheets lock/batch flow and rejects stale or unauthorized edits. On first save it creates optional Selected and Selection Revision columns in Completed Reviews; no manual schema or environment change is required. Selected stores Yes, No, On Hold or -, and Selection Revision supports concurrent-edit checks. Blank selections read as -. Existing saved Yes/No values are preserved.
 
@@ -84,7 +84,7 @@ Admin Review Dashboard shows Reviewed Proposals, Pending Proposals and Selected 
 
 ### Selection remarks and table columns
 
-LDC users can edit Remarks in My Selection Dashboard, then click Submit Selections to save Remarks and Selected together. Remarks are optional (up to 10,000 characters). Admin/PIC and Domain Dashboard display them read-only. Pending and Saved Drafts do not have this field.
+LDC users can edit Remarks in My Selection Dashboard, then click Save Selections to save Remarks and Selected together. Remarks are optional (up to 10,000 characters). Admin/PIC and Domain Dashboard display them read-only. Pending and Saved Drafts do not have this field.
 
 Selected Proposals columns are S.No., Proposal ID, Proposal Name, Experiments, Action (View Review), Overall Score (out of 42), Rank, Justification, Selected, Remarks, and Submitted on last. Domain Dashboard omits Action. PIC sees only its institute’s selected proposals and does not see Overall Score. Existing View Review permissions remain unchanged. Experiment totals follow the active filters.
 
@@ -93,9 +93,9 @@ The optional Remarks column in Completed Reviews is created on save; no manual s
 
 ### My Selection Dashboard
 
-Only LDC users can open My Selection Dashboard. LDC sees all their own reviewed proposals, including -, No, On Hold and Yes, and can edit Selected and Remarks there. Admin and PIC have no My Selection Dashboard; their Selected Proposals cards show saved Yes choices read-only. Use Set to narrow the list. The columns match Selected Proposals, without Submitted on; PIC’s Selected Proposals card omits Overall Score. LDC can edit Selected and Remarks and save with Submit Selections; Admin/PIC are read-only. View Review retains existing role permissions.
+Only LDC users can open My Selection Dashboard. LDC sees all their own reviewed proposals, including -, No, On Hold and Yes, and can edit Selected and Remarks there. Admin and PIC have no My Selection Dashboard; their Selected Proposals cards show saved Yes choices read-only. Use Set to narrow the list. The columns match Selected Proposals, without Submitted on; PIC’s Selected Proposals card omits Overall Score. LDC can edit Selected and Remarks and save with Save Selections; Admin/PIC are read-only. View Review retains existing role permissions.
 
-Remarks use Add / View/Edit / View dialogs, separately from Rank Justification. Submit in the dialog stages an edit; Submit Selections saves it. Cancel discards dialog changes. Clear and submit the text to remove Remarks.
+Remarks use Add / View/Edit / View dialogs, separately from Rank Justification. Submit in the dialog stages an edit; Save Selections saves it. Cancel discards dialog changes. Clear and submit the text to remove Remarks.
 
 Summary headings are Domain (or Institute), Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals and Selected Experiments. PIC status options display Reviewed and Pending.
 
@@ -137,3 +137,7 @@ PIC navigation contains PIC Dashboard and Rank Dashboard; Summary Dashboard is n
 ## PIC institute and domain summaries
 
 PIC Dashboard includes Institute Summary followed by a compact Domain-wise Summary. Both show Submitted, Selected, On Hold and Not Selected rows, with proposal counts and sums of No. of Experiments. Submitted counts all matching institute proposals, including pending and undecided. Selection rows use saved Yes, On Hold and No; undecided choices are excluded from those three rows. The tables follow Domain and Set only, not review Status, Selection Status or the active card. Missing/invalid experiment counts are flagged as incomplete. getAdminData returns picSummary only for PIC, scopes by the proposal institute, and excludes review records without a corresponding proposal. Domain groups are alphabetical; status order is fixed. No new sheet columns or environment settings are needed. These sections do not restore the removed portal-wide Summary Dashboard for PIC.
+
+### Admin summary navigation
+
+Admin uses Domain Summary and Institute Summary instead of Summary Dashboard. Each page has separate Proposals and Experiments tables with group name, Total, Selected, Not Selected and On Hold columns and a Total row. A Set filter applies to both tables on that page. Saved Yes, No and On Hold choices determine the respective counts; undecided proposals appear only in totals. Missing experiment counts remain marked incomplete. LDC and Assistant Reviewer retain Summary Dashboard.

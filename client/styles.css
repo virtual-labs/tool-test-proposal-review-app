@@ -176,6 +176,11 @@ dialog textarea { min-height:180px; }
 #summaryPage th, #summaryPage td { white-space:normal; overflow-wrap:anywhere; }
 #summaryPage [data-column="S.No."] { width:5%; }
 #summaryPage [data-column="Domain"], #summaryPage [data-column="Institute"] { width:20%; }
+.admin-summary table { table-layout:fixed; min-width:650px; width:100%; }
+.admin-summary th, .admin-summary td { white-space:normal; overflow-wrap:anywhere; }
+.admin-summary [data-column] { width:20%; }
+.admin-summary .summary-table-heading > div { flex:1; min-width:0; }
+@media(max-width:650px){ .admin-summary .summary-table-heading { flex-direction:column; align-items:stretch; } .admin-summary .compact-set-filter { align-self:flex-start; } }
 
 /* Keep serial-number headings and values on one line in every table. */
 #appMain [data-column="S.No."] { white-space:nowrap; overflow-wrap:normal; word-break:normal; min-width:4ch; }
