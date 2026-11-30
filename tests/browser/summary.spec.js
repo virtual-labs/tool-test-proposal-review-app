@@ -12,6 +12,18 @@ test('all roles can view both summary tables and filter by set on desktop and mo
     const title=await heading.locator('h2').boundingBox(),filter=await heading.getByRole('combobox').boundingBox();expect(filter.x).toBeGreaterThan(title.x+title.width);expect(Math.abs(filter.y-title.y)).toBeLessThan(12);
   }
 
+  for(const width of [2124,1280,390]){
+   await page.setViewportSize({width,height:900});
+   for(const table of [domain,institutes]){
+    const headers=await table.locator('thead .sort-column').evaluateAll(buttons=>buttons.map(button=>{
+     const label=button.querySelector('.summary-header-label'),style=getComputedStyle(button),lineHeight=parseFloat(style.lineHeight),bounds=button.getBoundingClientRect(),cell=button.closest('th').getBoundingClientRect();
+     return {fits:bounds.width<=cell.width,lines:label?label.getBoundingClientRect().height/lineHeight:1,wholeWords:!label||[...label.children].every(span=>span.scrollWidth<=span.clientWidth),arrowHeight:button.querySelector('.sort-indicator').getBoundingClientRect().height,lineHeight};
+    }));
+    for(const header of headers){expect(header.fits).toBe(true);expect(header.lines).toBeLessThanOrEqual(2.1);expect(header.wholeWords).toBe(true);expect(header.arrowHeight).toBeLessThanOrEqual(header.lineHeight+1);}
+   }
+   if(role==='LDC')await page.screenshot({path:'test-results/ldc-summary-headers-'+width+'.png',fullPage:true});
+  }
+  await page.setViewportSize({width:1280,height:900});
   await page.screenshot({path:'test-results/compact-summary.png',fullPage:true});
   await expect(domain.locator('tbody tr')).toHaveCount(1);await expect(institutes.locator('tbody tr')).toHaveCount(2);
   await expect(domain).toContainText('incomplete: 1');

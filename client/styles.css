@@ -172,10 +172,15 @@ dialog textarea { min-height:180px; }
 .stats.four-stats .stat strong { font-size:30px; }
 @media(max-width:650px){ .ranking-set-actions { margin-left:0; } .summary-table-heading { gap:12px; } }
 
-#summaryPage table { table-layout:fixed; min-width:1200px; }
+#summaryPage table { table-layout:fixed; min-width:1600px; }
 #summaryPage th, #summaryPage td { white-space:normal; overflow-wrap:anywhere; }
-#summaryPage [data-column="S.No."] { width:5%; }
-#summaryPage [data-column="Domain"], #summaryPage [data-column="Institute"] { width:20%; }
+#summaryPage thead th { overflow-wrap:normal; word-break:normal; }
+#summaryPage .sort-column { display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; }
+#summaryPage .summary-header-label { display:inline-flex; flex-direction:column; }
+#summaryPage .summary-header-label > span { white-space:nowrap; }
+#summaryPage .sort-indicator { flex-shrink:0; }
+#summaryPage [data-column="S.No."] { width:4%; }
+#summaryPage [data-column="Domain"], #summaryPage [data-column="Institute"] { width:16%; }
 .admin-summary table { table-layout:fixed; min-width:650px; width:100%; }
 .admin-summary th, .admin-summary td { white-space:normal; overflow-wrap:anywhere; }
 .admin-summary [data-column] { width:20%; }
