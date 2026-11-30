@@ -55,7 +55,7 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 ### *Summary Dashboard*
 
 - *Domain-wise Summary*: compare proposal and experiment totals across domains.
-- *Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for every role, including PIC and Assistant Reviewer.
+- *Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for Admin, LDC and Assistant Reviewer users.
 - Each table shows Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals, Selected Experiments, On Hold Proposals, On Hold Experiments, Not Selected Proposals and Not Selected Experiments, followed by a Total row.
 - Use the *Set* filter beside either table heading. Each filter works independently: changing one updates only that table and its Total row. Choose All sets to reset that table.
 - Selected totals count saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) choices belong to none of these three groups. Pending includes drafts. Missing or invalid experiment counts are marked incomplete. These totals do not grant access to private reviews.
@@ -115,7 +115,7 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 ### *Summary Dashboard*
 
 - *Domain-wise Summary*: compare proposal and experiment totals across domains.
-- *Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for every role, including PIC and Assistant Reviewer.
+- *Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for Admin, LDC and Assistant Reviewer users.
 - Each table shows Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals, Selected Experiments, On Hold Proposals, On Hold Experiments, Not Selected Proposals and Not Selected Experiments, followed by a Total row.
 - Use the *Set* filter beside either table heading. Each filter works independently: changing one updates only that table and its Total row. Choose All sets to reset that table.
 - Selected totals count saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) choices belong to none of these three groups. Pending includes drafts. Missing or invalid experiment counts are marked incomplete. These totals do not grant access to private reviews.
@@ -147,10 +147,10 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 ### *PIC Dashboard*
 
 - This dashboard shows proposals belonging to your configured institute. If you also have LDC access, choose PIC under *Active Role*.
-- *Reviewed Proposals*: use *View Review* to read submitted assessments and reviewer names, or download eligible reviews.
+- *Reviewed Proposals*: use *View Review* to read submitted assessments and reviewer names, or download eligible reviews. The Selected column shows saved choices. Use *Selection Status* beside *Set* to show Selected (Yes), Not Selected (No), On Hold or All. This filter is shown only in this card.
 - *Pending Proposals*: monitor institute proposals awaiting a final review. Drafts count as pending, but their answers remain private.
 - *Selected Proposals*: view institute proposals with saved Yes choices and read-only Remarks. Overall Score is hidden for PIC. There is no *My Selection Dashboard* for PIC.
-- Use *Domain*, *Status* and *Set* to narrow results. *Clear filters* restores the institute list. Institute and Reviewer filters are not shown.
+- Use *Domain* and *Status* in the top filter panel. The compact *Set* filter is at the right of the proposal-table toolbar, like Admin. *Clear filters* restores the institute list. Institute and Reviewer filters are not shown.
 - *Domain Progress*: check reviewed and pending counts by domain. The Total row follows the active filters.
 - *Reviewer Progress*: check assigned, open and submitted workloads. Totals can count one proposal more than once when it has multiple reviewers. Accounts with primary roles Admin, PIC or Assistant Reviewer are excluded; an LDC with a secondary PIC role can appear.
 - *Reviewer Progress* includes LDCs assigned to or having submitted reviews for your institute’s filtered proposals, even when the LDC belongs to another institute. LDCs with no assignments or submissions in that filtered list are omitted.
@@ -161,14 +161,6 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 - *Unranked Proposals*: view completed reviews that do not have a valid saved rank. These are reviewed proposals, not pending reviews.
 - Each reviewer has a separate ranking list within each domain and set. Rank / Reviewer Total compares the rank with that reviewer’s reviewed proposals in the same domain and set, including other institutes. This dashboard is read-only.
 - Use the available filters and *Set* to narrow the list. Download eligible completed reviews with *Download Selected Reviews*.
-
-### *Summary Dashboard*
-
-- *Domain-wise Summary*: compare proposal and experiment totals across domains.
-- *Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for every role, including PIC and Assistant Reviewer.
-- Each table shows Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals, Selected Experiments, On Hold Proposals, On Hold Experiments, Not Selected Proposals and Not Selected Experiments, followed by a Total row.
-- Use the *Set* filter beside either table heading. Each filter works independently: changing one updates only that table and its Total row. Choose All sets to reset that table.
-- Selected totals count saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) choices belong to none of these three groups. Pending includes drafts. Missing or invalid experiment counts are marked incomplete. These totals do not grant access to private reviews.
 
 ### Downloading reviews
 
@@ -236,7 +228,7 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 ### *Summary Dashboard*
 
 - *Domain-wise Summary*: compare proposal and experiment totals across domains.
-- *Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for every role, including PIC and Assistant Reviewer.
+- *Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for Admin, LDC and Assistant Reviewer users.
 - Each table shows Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals, Selected Experiments, On Hold Proposals, On Hold Experiments, Not Selected Proposals and Not Selected Experiments, followed by a Total row.
 - Use the *Set* filter beside either table heading. Each filter works independently: changing one updates only that table and its Total row. Choose All sets to reset that table.
 - Selected totals count saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) choices belong to none of these three groups. Pending includes drafts. Missing or invalid experiment counts are marked incomplete. These totals do not grant access to private reviews.
