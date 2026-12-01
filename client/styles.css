@@ -216,3 +216,14 @@ dialog textarea { min-height:180px; }
 #ldcSummaryPage table { min-width:560px; }
 #ldcSummaryPage th, #ldcSummaryPage td { overflow-wrap:normal; word-break:normal; }
 #ldcSummaryPage thead th { white-space:nowrap; }
+
+/* Shared selection-status palette for PIC/LDC rows and Admin columns. */
+.summary-status--submitted { --summary-bg:#eff6ff; --summary-text:#1e40af; }
+.summary-status--selected { --summary-bg:#f0fdf4; --summary-text:#166534; }
+.summary-status--on-hold { --summary-bg:#fffbeb; --summary-text:#92400e; }
+.summary-status--not-selected { --summary-bg:#fef2f2; --summary-text:#991b1b; }
+.summary-status--selection-pending { --summary-bg:#f5f3ff; --summary-text:#5b21b6; }
+.summary-status, .summary-status > td { background-color:var(--summary-bg); color:var(--summary-text); }
+.page-sticky-table th.summary-status { background-color:var(--summary-bg); }
+.summary-status--submitted, .summary-status--submitted > td { font-weight:700; }
+.summary-status .muted { color:#475569; font-weight:400; }

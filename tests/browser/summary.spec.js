@@ -80,3 +80,21 @@ test('LDC summary contains only the signed-in domain with PIC-style rows',async(
  await expect(table.locator('tbody tr').nth(1).locator('td').nth(2)).toHaveText('3');await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('B');await expect(table.locator('tbody tr')).toHaveCount(0);await page.locator('#refreshBtn').click();await expect(table.locator('tbody tr')).toHaveCount(5);
  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'test-results/ldc-domain-summary-mobile.png',fullPage:true});
 });
+
+
+test('PIC LDC and Admin summaries use consistent accessible status colors and bold submitted counts',async({page,request})=>{
+ const colors=[['submitted','rgb(239, 246, 255)','rgb(30, 64, 175)'],['selected','rgb(240, 253, 244)','rgb(22, 101, 52)'],['on-hold','rgb(255, 251, 235)','rgb(146, 64, 14)'],['not-selected','rgb(254, 242, 242)','rgb(153, 27, 27)'],['selection-pending','rgb(245, 243, 255)','rgb(91, 33, 182)']];
+ for(const role of ['LDC','PIC','Admin']){
+  await request.post('/__test/reset?picSummary=true');await login(page,role==='Admin'?'admin@example.com':'ldc@example.com');if(role==='PIC')await page.locator('#roleSelector').selectOption('PIC');
+  for(const button of role==='Admin'?['domainSummaryBtn','instituteSummaryBtn']:['summaryBtn']){
+   await page.locator('#'+button).click();await expect(page.locator('tbody .summary-status--submitted, tbody tr.summary-status--submitted').first()).toBeVisible();
+   for(const [status,bg,fg] of colors){
+    const cell=page.locator('tbody td.summary-status--'+status+', tbody tr.summary-status--'+status+' td[data-column="Proposals"]').first();
+    await expect(cell).toHaveCSS('background-color',bg);await expect(cell).toHaveCSS('color',fg);if(status==='submitted')await expect(cell).toHaveCSS('font-weight','700');
+   }
+   if(role==='Admin'){await expect(page.locator('tfoot td.summary-status--submitted').first()).toHaveCSS('background-color',colors[0][1]);await expect(page.locator('thead th.summary-status--selected').first()).toHaveCSS('background-color',colors[1][1]);}
+   for(const width of [1280,390]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'test-results/summary-colors-'+role+'-'+button+'-'+width+'.png',fullPage:true});}
+  }
+  await page.setViewportSize({width:1280,height:900});await page.locator('#logoutBtn').click();
+ }
+});
