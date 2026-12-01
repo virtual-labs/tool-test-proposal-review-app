@@ -223,7 +223,8 @@ dialog textarea { min-height:180px; }
 .summary-status--on-hold { --summary-bg:#fffbeb; --summary-text:#92400e; }
 .summary-status--not-selected { --summary-bg:#fef2f2; --summary-text:#991b1b; }
 .summary-status--selection-pending { --summary-bg:#f5f3ff; --summary-text:#5b21b6; }
-.summary-status, .summary-status > td { background-color:var(--summary-bg); color:var(--summary-text); }
-.page-sticky-table th.summary-status { background-color:var(--summary-bg); }
+.summary-status, .summary-status > td { color:var(--summary-text); }
+.summary-value, th.summary-status .sort-column { background-color:var(--summary-bg); color:var(--summary-text); border-radius:4px; padding:2px 5px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+
 .summary-status--submitted, .summary-status--submitted > td { font-weight:700; }
 .summary-status .muted { color:#475569; font-weight:400; }

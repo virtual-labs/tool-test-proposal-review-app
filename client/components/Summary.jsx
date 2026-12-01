@@ -8,7 +8,7 @@ function TotalRow({rows,columns,labelColumns=2}){
     for(const key of ['labs','experiments','missingExperiments','reviewed','pending','selectedLabs','selectedExperiments','missingSelectedExperiments','onHoldLabs','onHoldExperiments','missingOnHoldExperiments','notSelectedLabs','notSelectedExperiments','missingNotSelectedExperiments','selectionPendingLabs','selectionPendingExperiments','missingSelectionPendingExperiments'])sum[key]+=row[key]||0;
     return sum;
   },{labs:0,experiments:0,missingExperiments:0,reviewed:0,pending:0,selectedLabs:0,selectedExperiments:0,missingSelectedExperiments:0,onHoldLabs:0,onHoldExperiments:0,missingOnHoldExperiments:0,notSelectedLabs:0,notSelectedExperiments:0,missingNotSelectedExperiments:0,selectionPendingLabs:0,selectionPendingExperiments:0,missingSelectionPendingExperiments:0});
-  return <tr><th scope="row" colSpan={labelColumns}>Total</th>{columns.map(c=><td key={c.key} className={c.className}><strong>{c.render?c.render(total):total[c.key]}</strong></td>)}</tr>;
+  return <tr><th scope="row" colSpan={labelColumns}>Total</th>{columns.map(c=><td key={c.key} className={c.className}><strong className={c.className?'summary-value':undefined}>{c.render?c.render(total):total[c.key]}</strong></td>)}</tr>;
 }
 
 function SummaryTable({tableKey,title,label,revision,onError,busy}){

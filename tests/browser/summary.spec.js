@@ -90,9 +90,9 @@ test('PIC LDC and Admin summaries use consistent accessible status colors and bo
    await page.locator('#'+button).click();await expect(page.locator('tbody .summary-status--submitted, tbody tr.summary-status--submitted').first()).toBeVisible();
    for(const [status,bg,fg] of colors){
     const cell=page.locator('tbody td.summary-status--'+status+', tbody tr.summary-status--'+status+' td[data-column="Proposals"]').first();
-    await expect(cell).toHaveCSS('background-color',bg);await expect(cell).toHaveCSS('color',fg);if(status==='submitted')await expect(cell).toHaveCSS('font-weight','700');
+    await expect(cell).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(cell.locator('.summary-value')).toHaveCSS('background-color',bg);await expect(cell).toHaveCSS('color',fg);if(status==='submitted')await expect(cell).toHaveCSS('font-weight','700');
    }
-   if(role==='Admin'){await expect(page.locator('tfoot td.summary-status--submitted').first()).toHaveCSS('background-color',colors[0][1]);await expect(page.locator('thead th.summary-status--selected').first()).toHaveCSS('background-color',colors[1][1]);}
+   if(role==='Admin'){await expect(page.locator('tfoot td.summary-status--submitted .summary-value').first()).toHaveCSS('background-color',colors[0][1]);await expect(page.locator('thead th.summary-status--selected .sort-column').first()).toHaveCSS('background-color',colors[1][1]);}
    for(const width of [1280,390]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'test-results/summary-colors-'+role+'-'+button+'-'+width+'.png',fullPage:true});}
   }
   await page.setViewportSize({width:1280,height:900});await page.locator('#logoutBtn').click();
