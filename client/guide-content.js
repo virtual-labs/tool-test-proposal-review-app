@@ -204,7 +204,7 @@ export const roleGuides={
       "points": [
         "Open Domain Summary or Institute Summary to compare portal-wide totals grouped by domain or institute.",
         "Each page has separate Proposals and Experiments tables showing Total, Selected, Not Selected and On Hold counts, followed by a Total row.",
-        "The Set filter applies to both tables on that page. Selected counts saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) proposals are included only in totals.",
+        "The Set filter applies to both tables on that page. Selected counts saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Selection Pending counts proposals without a recorded Yes, No or On Hold decision.",
         "Missing or invalid experiment counts are marked incomplete. These summaries do not grant access to private reviews."
       ]
     },
@@ -267,9 +267,9 @@ export const roleGuides={
     {
       "title": "*Summary Dashboard*",
       "points": [
-        "*Institute Summary*: view four rows—Submitted, Selected, On Hold and Not Selected—with proposal and experiment counts for your institute. Submitted means all institute proposals, including pending reviews and undecided selections.",
+        "*Institute Summary*: view five rows—Submitted, Selected, On Hold, Not Selected and Selection Pending—with proposal and experiment counts for your institute. Submitted means all institute proposals, including pending reviews and undecided selections.",
         "*Domain-wise Summary*: see the same four rows grouped under each domain. The domain name appears at the start of its group to keep the table compact.",
-        "Selected counts saved Yes choices, On Hold counts saved On Hold choices, and Not Selected counts saved No choices. Undecided (-) proposals count only in Submitted, so the three decision rows may not add up to Submitted.",
+        "Selected counts saved Yes choices, On Hold counts saved On Hold choices, and Not Selected counts saved No choices. Selection Pending counts blank, - or unrecognized selections, including proposals awaiting review. Submitted equals Selected + On Hold + Not Selected + Selection Pending.",
         "Experiments are summed from the proposals in each row: two selected proposals with 8 and 10 experiments show 18. Missing or invalid experiment counts are flagged as incomplete.",
         "Open *Summary Dashboard* for both tables. Its *Domain* and *Set* filters apply to both summaries independently of PIC Dashboard filters. Other institutes are excluded. Proposal cards, *Domain Progress* and *Reviewer Progress* remain on *PIC Dashboard*."
       ]

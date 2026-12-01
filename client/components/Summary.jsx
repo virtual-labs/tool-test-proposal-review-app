@@ -5,9 +5,9 @@ import {useResource} from '../hooks.js';
 
 function TotalRow({rows,columns,labelColumns=2}){
   const total=rows.reduce((sum,row)=>{
-    for(const key of ['labs','experiments','missingExperiments','reviewed','pending','selectedLabs','selectedExperiments','missingSelectedExperiments','onHoldLabs','onHoldExperiments','missingOnHoldExperiments','notSelectedLabs','notSelectedExperiments','missingNotSelectedExperiments'])sum[key]+=row[key]||0;
+    for(const key of ['labs','experiments','missingExperiments','reviewed','pending','selectedLabs','selectedExperiments','missingSelectedExperiments','onHoldLabs','onHoldExperiments','missingOnHoldExperiments','notSelectedLabs','notSelectedExperiments','missingNotSelectedExperiments','selectionPendingLabs','selectionPendingExperiments','missingSelectionPendingExperiments'])sum[key]+=row[key]||0;
     return sum;
-  },{labs:0,experiments:0,missingExperiments:0,reviewed:0,pending:0,selectedLabs:0,selectedExperiments:0,missingSelectedExperiments:0,onHoldLabs:0,onHoldExperiments:0,missingOnHoldExperiments:0,notSelectedLabs:0,notSelectedExperiments:0,missingNotSelectedExperiments:0});
+  },{labs:0,experiments:0,missingExperiments:0,reviewed:0,pending:0,selectedLabs:0,selectedExperiments:0,missingSelectedExperiments:0,onHoldLabs:0,onHoldExperiments:0,missingOnHoldExperiments:0,notSelectedLabs:0,notSelectedExperiments:0,missingNotSelectedExperiments:0,selectionPendingLabs:0,selectionPendingExperiments:0,missingSelectionPendingExperiments:0});
   return <tr><th scope="row" colSpan={labelColumns}>Total</th>{columns.map(c=><td key={c.key}><strong>{c.render?c.render(total):total[c.key]}</strong></td>)}</tr>;
 }
 
@@ -30,14 +30,15 @@ export function AdminSummary({group,revision,onError,busy}){
   const {data,loading}=useResource('getSummaryData',[filters],revision,onError);
   const rows=data?.[group]||[];
   return <section className="admin-summary" id={group==='domains'?'domainSummaryPage':'instituteSummaryPage'}>
-    <div className="dashboard-intro summary-table-heading"><div><h2>{title}</h2><p className="muted">Portal-wide totals. Selected counts Yes, Not Selected counts No, and On Hold counts On Hold. Undecided proposals are included only in totals.</p></div><SetFilter value={filters.set} onChange={set=>setFilters({set})} busy={busy||loading}/></div>
+    <div className="dashboard-intro summary-table-heading"><div><h2>{title}</h2><p className="muted">Portal-wide totals. Selected counts Yes, Not Selected counts No, and On Hold counts On Hold. Selection Pending counts proposals without a recorded Yes, No or On Hold decision.</p></div><SetFilter value={filters.set} onChange={set=>setFilters({set})} busy={busy||loading}/></div>
     {loading?<p role="status">Loading summary…</p>:data&&['Proposals','Experiments'].map(unit=>{
       const experiments=unit==='Experiments';
       const columns=[
         {key:experiments?'experiments':'labs',label:'Total '+unit,missing:'missingExperiments'},
         {key:experiments?'selectedExperiments':'selectedLabs',label:'Number of '+unit+' Selected',missing:'missingSelectedExperiments'},
         {key:experiments?'notSelectedExperiments':'notSelectedLabs',label:'Number of '+unit+' Not Selected',missing:'missingNotSelectedExperiments'},
-        {key:experiments?'onHoldExperiments':'onHoldLabs',label:'Number of '+unit+' On Hold',missing:'missingOnHoldExperiments'}
+        {key:experiments?'onHoldExperiments':'onHoldLabs',label:'Number of '+unit+' On Hold',missing:'missingOnHoldExperiments'},
+        {key:experiments?'selectionPendingExperiments':'selectionPendingLabs',label:'Selection Pending '+unit,missing:'missingSelectionPendingExperiments'}
       ].map(column=>({...column,render:row=><>{row[column.key]}{experiments&&row[column.missing]>0&&<span className="muted small"> (incomplete: {row[column.missing]} proposal(s) missing a valid count)</span>}</>}));
       return <section className="card proposal-region" key={unit}><div className="proposal-sticky-tools"><h3>{unit}</h3></div><Table label={title+' — '+unit} rows={rows} columns={[{key:'name',label},...columns]} footer={<TotalRow rows={rows} columns={columns} labelColumns={1}/>}/></section>;
     })}

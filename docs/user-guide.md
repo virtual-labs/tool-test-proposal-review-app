@@ -157,9 +157,9 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 
 ### *Summary Dashboard*
 
-- *Institute Summary*: view four rows—Submitted, Selected, On Hold and Not Selected—with proposal and experiment counts for your institute. Submitted means all institute proposals, including pending reviews and undecided selections.
+- *Institute Summary*: view five rows—Submitted, Selected, On Hold, Not Selected and Selection Pending—with proposal and experiment counts for your institute. Submitted means all institute proposals, including pending reviews and undecided selections.
 - *Domain-wise Summary*: see the same four rows grouped under each domain. The domain name appears at the start of its group to keep the table compact.
-- Selected counts saved Yes choices, On Hold counts saved On Hold choices, and Not Selected counts saved No choices. Undecided (-) proposals count only in Submitted, so the three decision rows may not add up to Submitted.
+- Selected counts saved Yes choices, On Hold counts saved On Hold choices, and Not Selected counts saved No choices. Selection Pending counts blank, - or unrecognized selections, including proposals awaiting review. Submitted equals Selected + On Hold + Not Selected + Selection Pending.
 - Experiments are summed from the proposals in each row: two selected proposals with 8 and 10 experiments show 18. Missing or invalid experiment counts are flagged as incomplete.
 - Open *Summary Dashboard* for both tables. Its *Domain* and *Set* filters apply to both summaries independently of PIC Dashboard filters. Other institutes are excluded. Proposal cards, *Domain Progress* and *Reviewer Progress* remain on *PIC Dashboard*.
 
@@ -238,7 +238,7 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 - Open *Domain Summary* to group portal-wide counts by domain, or *Institute Summary* to group them by institute.
 - Each page has two tables: *Proposals* and *Experiments*. Both show Total, Selected, Not Selected and On Hold counts and a Total row.
 - Use *Set* to filter both tables on the current page.
-- Selected counts saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) proposals are included only in totals. Missing experiment counts are marked incomplete.
+- Selected counts saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Selection Pending counts proposals without a recorded Yes, No or On Hold decision. Missing experiment counts are marked incomplete.
 
 ### Downloading reviews
 
@@ -274,3 +274,5 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 ## Developer information
 
 For Google Sheets configuration, storage fields and API behaviour, see the [Technical Guide](technical-guide.md).
+
+Selection Pending is shown as a row in both PIC summary tables and as proposal/experiment columns in both Admin summary pages. It includes proposals without a recognized saved selection and retains warnings for missing experiment counts. PIC keeps the Submitted label.

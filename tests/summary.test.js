@@ -11,7 +11,7 @@ test('summary exposes only portal-wide aggregates for every role, with sets and 
   const db=new SheetSnapshot(payload(tables)),domain=createDomain(db,{email,activeRole});
   const result=domain.getSummaryData('cookie',{});
   assert.deepEqual(Object.keys(result),['domains','institutes']);
-  assert.deepEqual(result.domains,[{name:'CSE',labs:2,experiments:4,missingExperiments:1,reviewed:1,pending:1,selectedLabs:0,selectedExperiments:0,missingSelectedExperiments:0,onHoldLabs:0,onHoldExperiments:0,missingOnHoldExperiments:0,notSelectedLabs:0,notSelectedExperiments:0,missingNotSelectedExperiments:0}]);
+  assert.deepEqual(result.domains,[{name:'CSE',labs:2,experiments:4,missingExperiments:1,reviewed:1,pending:1,selectedLabs:0,selectedExperiments:0,missingSelectedExperiments:0,onHoldLabs:0,onHoldExperiments:0,missingOnHoldExperiments:0,notSelectedLabs:0,notSelectedExperiments:0,missingNotSelectedExperiments:0,selectionPendingLabs:2,selectionPendingExperiments:4,missingSelectionPendingExperiments:1}]);
   assert.equal(result.institutes.length,2);
   assert.equal(domain.getSummaryData('cookie',{set:'A'}).domains[0].labs,1);
   assert.equal(domain.getSummaryData('cookie',{set:'B'}).domains[0].pending,1);

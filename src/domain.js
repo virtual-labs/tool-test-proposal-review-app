@@ -336,17 +336,18 @@ function getSummaryData(token, filters) {
   const selected=new Set(reviews.filter(r=>normalized_(r.Selected)==='yes').map(r=>text_(r['Proposal ID'])));
   const onHold=new Set(reviews.filter(r=>normalized_(r.Selected)==='on hold').map(r=>text_(r['Proposal ID'])));
   const notSelected=new Set(reviews.filter(r=>normalized_(r.Selected)==='no').map(r=>text_(r['Proposal ID'])));
+  const selectionPending=new Set(proposals.filter(p=>![selected,onHold,notSelected].some(ids=>ids.has(text_(p['Proposal ID'])))).map(p=>text_(p['Proposal ID'])));
   const rows=proposals.filter(p=>matchesSet({id:text_(p['Proposal ID'])},filters?.set));
   const group=column=>{
     const groups=new Map();
     for(const p of rows){
       const label=text_(p[column])||'Not configured',key=normalized_(label);
-      if(!groups.has(key))groups.set(key,{name:label,labs:0,experiments:0,missingExperiments:0,reviewed:0,pending:0,selectedLabs:0,selectedExperiments:0,missingSelectedExperiments:0,onHoldLabs:0,onHoldExperiments:0,missingOnHoldExperiments:0,notSelectedLabs:0,notSelectedExperiments:0,missingNotSelectedExperiments:0});
+      if(!groups.has(key))groups.set(key,{name:label,labs:0,experiments:0,missingExperiments:0,reviewed:0,pending:0,selectedLabs:0,selectedExperiments:0,missingSelectedExperiments:0,onHoldLabs:0,onHoldExperiments:0,missingOnHoldExperiments:0,notSelectedLabs:0,notSelectedExperiments:0,missingNotSelectedExperiments:0,selectionPendingLabs:0,selectionPendingExperiments:0,missingSelectionPendingExperiments:0});
       const row=groups.get(key);row.labs++;
       const raw=text_(p['No. of Experiments']),count=Number(raw);
       if(raw && Number.isSafeInteger(count) && count>=0)row.experiments+=count;else row.missingExperiments++;
       if(selected.has(text_(p['Proposal ID']))){row.selectedLabs++;if(raw && Number.isSafeInteger(count) && count>=0)row.selectedExperiments+=count;else row.missingSelectedExperiments++;}
-      for(const [prefix,missing,statusIds] of [['onHold','missingOnHoldExperiments',onHold],['notSelected','missingNotSelectedExperiments',notSelected]]){
+      for(const [prefix,missing,statusIds] of [['onHold','missingOnHoldExperiments',onHold],['notSelected','missingNotSelectedExperiments',notSelected],['selectionPending','missingSelectionPendingExperiments',selectionPending]]){
         if(statusIds.has(text_(p['Proposal ID']))){row[prefix+'Labs']++;if(raw && Number.isSafeInteger(count) && count>=0)row[prefix+'Experiments']+=count;else row[missing]++;}
       }
       if(reviewed.has(text_(p['Proposal ID']))||normalized_(p.Status)==='reviewed')row.reviewed++;else row.pending++;
@@ -606,7 +607,7 @@ function getAdminData(token, filters) {
   if(user.role==='PIC'){
     const proposalIds=new Set(table_(db,CONFIG.PROPOSALS_SHEET,HEADERS.Proposals).rows.map(p=>text_(p['Proposal ID'])));
     const summaryEntries=source.filter(e=>proposalIds.has(e.summary.id)&&matchesSet(e.summary,filters.set)&&(!domain||normalized_(e.summary.domain)===domain));
-    const aggregate=items=>[['Submitted',null],['Selected','Yes'],['On Hold','On Hold'],['Not Selected','No']].map(([status,selection])=>{
+    const aggregate=items=>[['Submitted',null],['Selected','Yes'],['On Hold','On Hold'],['Not Selected','No'],['Selection Pending','-']].map(([status,selection])=>{
       const matching=items.filter(e=>selection===null||e.summary.selected===selection);
       let experiments=0,missingExperiments=0;
       for(const e of matching){const raw=text_(e.proposal['No. of Experiments']),count=Number(raw);if(raw&&Number.isSafeInteger(count)&&count>=0)experiments+=count;else missingExperiments++;}
