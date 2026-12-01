@@ -6,6 +6,12 @@ test('all roles can view both summary tables and filter by set on desktop and mo
   if(role==='PIC')await page.locator('#roleSelector').selectOption('PIC');
   if(role==='PIC'){await page.locator('#summaryBtn').click();await expect(page.locator('#picSummaryPage')).toBeVisible();continue;}
   await page.locator('#summaryBtn').click();
+  if(role==='LDC'){
+   const table=page.getByRole('table',{name:'Domain-wise Summary',exact:true});await expect(page.getByRole('table')).toHaveCount(1);
+   await expect(table.locator('thead th')).toHaveText(['Domain','Status','Proposals','Experiments']);await expect(table.locator('tbody tr')).toHaveCount(5);await expect(table.locator('tbody tr').first().locator('td').nth(2)).toHaveText('2');
+   await expect(table.locator('tbody tr').last()).toContainText('Selection Pending');await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('A');await expect(table.locator('tbody tr').first().locator('td').nth(2)).toHaveText('1');
+   await page.locator('#logoutBtn').click();continue;
+  }
   const domain=page.getByRole('table',{name:'Domain-wise Summary'}),institutes=page.getByRole('table',{name:'Institute-wise Summary'});
   await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveCount(2);
   for(const heading of await page.locator('.summary-table-heading').all()){
@@ -65,4 +71,12 @@ test('Admin has separate domain and institute summaries with proposal and experi
   await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:'test-results/admin-'+label.toLowerCase()+'-summary-mobile.png',fullPage:true});await page.setViewportSize({width:1280,height:900});
  }
+});
+
+
+test('LDC summary contains only the signed-in domain with PIC-style rows',async({page,request})=>{
+ await request.post('/__test/reset?picSummary=true');await login(page,'ldc@example.com');await page.locator('#summaryBtn').click();
+ const table=page.getByRole('table',{name:'Domain-wise Summary',exact:true});await expect(page.getByRole('table')).toHaveCount(1);await expect(table.locator('tbody tr')).toHaveCount(5);await expect(table.locator('tbody tr').first().locator('td')).toHaveText(['CSE','Submitted','5','119 (incomplete: 1 proposal(s) missing a valid count)']);await expect(table).not.toContainText('ECE');
+ await expect(table.locator('tbody tr').nth(1).locator('td').nth(2)).toHaveText('3');await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('B');await expect(table.locator('tbody tr')).toHaveCount(0);await page.locator('#refreshBtn').click();await expect(table.locator('tbody tr')).toHaveCount(5);
+ await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'test-results/ldc-domain-summary-mobile.png',fullPage:true});
 });

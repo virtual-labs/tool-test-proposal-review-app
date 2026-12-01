@@ -1,6 +1,6 @@
 import {ViewStateContext,useViewState,resetViewFilters} from './view-state.js';
 import {PicSummaryDashboard} from './components/PicSummary.jsx';
-import {AdminSummary,Summary} from './components/Summary.jsx';
+import {AdminSummary,LdcSummary,Summary} from './components/Summary.jsx';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {rpc,initialAnswers} from './api.js';
 import {useResource} from './hooks.js';
@@ -99,7 +99,8 @@ export function App(){
       {activeView==='selection'&&user.role==='LDC'&&<SelectionDashboard sharedRows={app.domain.shared} onShare={shareReviews} user={user} revision={revision} onError={report} selectionEditor={{edits:selectionEdits,onChange:changeSelection,onSubmit:submitSelections}} {...actions}/>}
       {activeView==='reviewers'&&user.role==='Admin'&&<ReviewerDashboard revision={revision} onError={report} busy={busy}/>}
       {activeView==='summary'&&user.role==='PIC'&&<PicSummaryDashboard revision={revision} onError={report} busy={busy}/>}
-      {activeView==='summary'&&!['Admin','PIC'].includes(user.role)&&<Summary revision={revision} onError={report} busy={busy}/>}
+      {activeView==='summary'&&user.role==='LDC'&&<LdcSummary user={user} revision={revision} onError={report} busy={busy}/>}
+      {activeView==='summary'&&user.role==='Assistant Reviewer'&&<Summary revision={revision} onError={report} busy={busy}/>}
       {['domainSummary','instituteSummary'].includes(activeView)&&user.role==='Admin'&&<AdminSummary key={activeView} group={activeView==='domainSummary'?'domains':'institutes'} revision={revision} onError={report} busy={busy}/>}
       {activeView==='admin'&&isMonitor&&<Monitor user={user} revision={revision} onError={report} {...actions}/>}
       {activeView==='users'&&user.role==='Admin'&&<Directory key={activeView} kind={activeView} revision={revision} onError={report} busy={busy}/>}

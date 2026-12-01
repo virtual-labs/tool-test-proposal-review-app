@@ -66,6 +66,7 @@ test('all roles get sticky summary headings and every visible table opts in',asy
   if(role==='Admin')for(const id of ['usersBtn','reviewerDashboardBtn']){await page.locator('#'+id).click();await expect(page.locator('.page-sticky-table table')).toBeVisible();}
   if(role==='Admin'){for(const id of ['domainSummaryBtn','instituteSummaryBtn']){await page.locator('#'+id).click();await expect(page.getByRole('table')).toHaveCount(2);expect(await page.locator('table').evaluateAll(t=>t.every(e=>e.parentElement.classList.contains('page-sticky-table')))).toBe(true);}continue;}
   if(role==='PIC'){await page.locator('#summaryBtn').click();await expect(page.locator('#picSummaryPage')).toBeVisible();await expect(page.getByRole('table')).toHaveCount(2);expect(await page.locator('table').evaluateAll(t=>t.every(e=>e.parentElement.classList.contains('page-sticky-table')))).toBe(true);continue;}
+  if(role==='LDC'){await page.locator('#summaryBtn').click();await expect(page.locator('#ldcSummaryPage')).toBeVisible();await expect(page.getByRole('table')).toHaveCount(1);continue;}
   await page.locator('#summaryBtn').click();await expect(page.getByRole('table',{name:'Domain-wise Summary'}).locator('tbody tr')).toHaveCount(40);
   for(const width of [1440,390]){
    await page.setViewportSize({width,height:900});

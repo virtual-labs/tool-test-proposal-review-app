@@ -143,3 +143,9 @@ PIC Summary Dashboard contains Institute Summary followed by a compact Domain-wi
 Admin uses Domain Summary and Institute Summary instead of Summary Dashboard. Each page has separate Proposals and Experiments tables with group name, Total, Selected, Not Selected and On Hold columns and a Total row. A Set filter applies to both tables on that page. Saved Yes, No and On Hold choices determine the respective counts; undecided proposals appear only in totals. Missing experiment counts remain marked incomplete. LDC and Assistant Reviewer retain Summary Dashboard.
 
 Selection Pending is shown as a row in both PIC summary tables and as proposal/experiment columns in both Admin summary pages. It includes proposals without a recognized saved selection and retains warnings for missing experiment counts. PIC keeps the Submitted label.
+
+### LDC dashboard layout
+
+LDC Summary Dashboard contains only Domain-wise Summary for the signed-in LDC’s configured domain. Rows are Submitted, Selected, On Hold, Not Selected and Selection Pending; columns are Domain, Status, Proposals and Experiments. Set filters both counts. Admin headings are unchanged.
+
+My Selection Dashboard has Reviewed Proposals, Shared By Me (the author’s currently shared reviews) and Shared with Me (reviews shared by other active LDCs). Reviewed Proposals omits Experiments, Overall Score and Justification and uses a wider Selected dropdown. Shared By Me supports existing sharing/revocation controls; Shared with Me remains read-only. Domain Dashboard tables omit Justification. My Rank Dashboard retains rank justification.

@@ -12,15 +12,13 @@ test('LDC submits Yes/No selections and the filtered Domain card reflects saved 
  const cards=await page.locator('#dashboardPage .stat').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));expect(cards).toHaveLength(5);expect(new Set(cards).size).toBe(1);
  const selectAll=await page.getByRole('button',{name:'Select All',exact:true}).boundingBox(),setBox=await page.getByRole('combobox',{name:'Set',exact:true}).boundingBox();expect(setBox.x).toBeGreaterThan(selectAll.x+selectAll.width);expect(Math.abs(setBox.y-selectAll.y)).toBeLessThan(8);
  await page.screenshot({path:'test-results/compact-workspace.png',fullPage:true});
- await page.locator('#selectionBtn').click();await expect(selected).toHaveValue('-');
+ await page.locator('#selectionBtn').click();await expect(selected).toHaveValue('-');for(const name of ['Experiments','Overall Score','Justification'])await expect(page.getByRole('columnheader',{name,exact:true})).toHaveCount(0);expect((await selected.boundingBox()).width).toBeGreaterThanOrEqual(140);
  const tabs=await page.locator('#appNav button[id$="Btn"]').evaluateAll(nodes=>nodes.map(n=>n.id).filter(id=>id!=='refreshBtn'));expect(tabs.indexOf('selectionBtn')).toBeLessThan(tabs.indexOf('domainBtn'));if(tabs.includes('assistantBtn'))expect(tabs.at(-1)).toBe('assistantBtn');
  await page.locator('tbody [data-column="Remarks"] button').click();await page.getByRole('dialog').getByRole('textbox').fill('Recommended for selection');await page.getByRole('dialog').getByRole('button',{name:'Submit',exact:true}).click();await selected.selectOption('Yes');await page.getByRole('button',{name:'Save Selections',exact:true}).click();await expect(page.locator('#notice')).toContainText('Proposal selections saved');
  await expect(selected).toHaveValue('Yes');
  await page.getByRole('button',{name:'View Review',exact:true}).click();await expect(page.locator('#viewPage')).toContainText('Selected: Yes');for(const label of ['Review ID:','Reviewer:','Rank:','Rank Justification:','Selected:']){const heading=page.locator('#viewPage strong').filter({hasText:new RegExp('^'+label+'\\s*$')});await expect(heading).toHaveCount(1);expect(Number(await heading.evaluate(e=>getComputedStyle(e).fontWeight))).toBeGreaterThanOrEqual(600);}await expect(page.locator('#viewPage')).toContainText('Recommended for selection');await page.locator('#viewBackBtn').click();
  await page.locator('#summaryBtn').click();
- for(const table of ['Domain-wise Summary','Institute-wise Summary']){
-  const total=page.getByRole('table',{name:table}).locator('tfoot');await expect(total.locator('td').nth(4)).toHaveText('1');await expect(total.locator('td').nth(5)).toHaveText('4');
- }
+ const summary=page.getByRole('table',{name:'Domain-wise Summary',exact:true});await expect(page.getByRole('table')).toHaveCount(1);await expect(summary.locator('tbody tr').nth(1).locator('td').nth(2)).toHaveText('1');await expect(summary.locator('tbody tr').nth(1).locator('td').nth(3)).toHaveText('4');
  await page.locator('#domainBtn').click();await page.getByRole('button',{name:/^Selected Proposals/}).click();await expect(page.getByRole('table',{name:'Proposals',exact:true})).toContainText('A_P1');
  const domainTable=page.getByRole('table',{name:'Proposals',exact:true});
  await expect(domainTable.getByRole('columnheader',{name:'Submitted on'})).toHaveCount(1);
@@ -85,7 +83,7 @@ test('Admin selected card is read-only and its compact Set filter preserves the 
   await call('submitReview',{proposalId:'A_P1',draftVersion:'',clarity:5,academicRelevance:5,pedagogicalNeed:5,quality:5,experimentDesign:5,jobRelevance:5,userExperience:5,overallRating:5});
   return call('saveProposalSelections',{selections:[{id:'A_P1',selected:'Yes',expectedSelected:'-',version:'',remarks:'Ready',expectedRemarks:''}]});
  });expect(saved.ok).toBe(true);
- await page.locator('#selectionBtn').click();await expect(page.locator('#selectionPage')).toContainText('A_P1');await expect(page.getByRole('columnheader',{name:'Submitted on'})).toHaveCount(0);await expect(page.getByRole('columnheader',{name:'Overall Score'})).toHaveCount(1);
+ await page.locator('#selectionBtn').click();await expect(page.locator('#selectionPage')).toContainText('A_P1');await expect(page.getByRole('columnheader',{name:'Submitted on'})).toHaveCount(0);await expect(page.getByRole('columnheader',{name:'Overall Score'})).toHaveCount(0);
  await page.locator('#roleSelector').selectOption('PIC');await page.getByRole('button',{name:/^Selected Proposals/}).click();
  const table=page.getByRole('table',{name:'Proposals',exact:true});
  expect(await table.locator('thead th').evaluateAll(nodes=>nodes.map(n=>n.dataset.column))).toEqual(['S.No.','Proposal ID','Proposal Name','Experiments','Action','Rank','Justification','Selected','Remarks','Submitted on']);

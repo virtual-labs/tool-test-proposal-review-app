@@ -9,12 +9,12 @@ test('LDC retains filters after share/revoke but refresh resets filters and keep
  for(const action of ['Share','Revoke Sharing']){await page.getByRole('checkbox',{name:'Select review A_P1'}).check();await page.getByRole('button',{name:action,exact:true}).click();await expect(page.locator('#notice')).toContainText(action==='Share'?'Reviews shared':'Sharing revoked');await check();}
  await refreshBoth(page,()=>check(''));
  for(const id of ['domainBtn','rankingBtn','selectionBtn']){
-  await page.locator('#'+id).click();await page.getByRole('button',{name:/^Shared Reviews/}).click();await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('B');
-  await refreshBoth(page,async()=>{await expect(page.locator('#'+id)).toHaveAttribute('aria-current','page');await expect(page.getByRole('button',{name:/^Shared Reviews/})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveValue('');});
+  await page.locator('#'+id).click();await page.getByRole('button',{name:id==='selectionBtn'?/^Shared with Me/:/^Shared Reviews/}).click();await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('B');
+  await refreshBoth(page,async()=>{await expect(page.locator('#'+id)).toHaveAttribute('aria-current','page');await expect(page.getByRole('button',{name:id==='selectionBtn'?/^Shared with Me/:/^Shared Reviews/})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveValue('');});
  }
- await page.locator('#summaryBtn').click();await page.getByRole('combobox',{name:'Set',exact:true}).first().selectOption('A');await refreshBoth(page,async()=>{await expect(page.locator('#summaryPage')).toBeVisible();await expect(page.getByRole('combobox',{name:'Set',exact:true}).first()).toHaveValue('');});
+ await page.locator('#summaryBtn').click();await page.getByRole('combobox',{name:'Set',exact:true}).first().selectOption('A');await refreshBoth(page,async()=>{await expect(page.locator('#ldcSummaryPage')).toBeVisible();await expect(page.getByRole('combobox',{name:'Set',exact:true}).first()).toHaveValue('');});
  await page.locator('#roleSelector').selectOption('PIC');await expect(page.locator('#adminPage')).toBeVisible();await page.getByRole('button',{name:/^Pending Proposals/}).click();await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('A');await refreshBoth(page,async()=>{await expect(page.locator('#adminPage')).toBeVisible();await expect(page.getByRole('button',{name:/^Pending Proposals/})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveValue('');});
- await page.locator('#roleSelector').selectOption('LDC');await expect(page.locator('#summaryPage')).toBeVisible();
+ await page.locator('#roleSelector').selectOption('LDC');await expect(page.locator('#ldcSummaryPage')).toBeVisible();
  await page.locator('#logoutBtn').click();await login(page,'other@example.com');await expect(page.locator('#dashboardPage')).toBeVisible();await expect(page.getByRole('button',{name:/^Pending Proposals/})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveValue('');
 });
 test('Admin and Assistant reset filters but keep cards across reload',async({page,request})=>{

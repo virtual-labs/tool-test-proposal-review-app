@@ -29,7 +29,7 @@ export const roleGuides={
       "title": "*My Selection Dashboard*",
       "points": [
         "*Reviewed Proposals*: see all your completed reviews, including Yes, No, On Hold and undecided (-) choices. This is where you edit Selected and Remarks.",
-        "Choose Yes, No, On Hold or - in Selected, then click *Save Selections*. Saved Yes choices appear in the *Selected Proposals* cards. Saving another choice removes the proposal from those cards.",
+        "Use Reviewed Proposals to edit Selected and Remarks. Shared By Me lists reviews you shared; Shared with Me lists read-only reviews shared by other LDCs. Experiments, Overall Score and Justification are omitted here. Choose Yes, No, On Hold or - in Selected, then click *Save Selections*. Saved Yes choices appear in the *Selected Proposals* cards. Saving another choice removes the proposal from those cards.",
         "For Remarks, click *Add* or *View/Edit*. Click *Submit* in the popup, then *Save Selections* to save. Remarks are optional and separate from Rank Justification. Clear and submit the text to remove a remark; cancelling the popup discards its changes.",
         "*Shared Reviews*: read reviews shared by other active LDCs in your domain. Use *View Review* or *Download Selected Reviews*. These are read-only and do not become your assignments.",
         "Use *Set* to narrow the list. Switching cards preserves pending edits. Save your changes before sharing or leaving."
@@ -49,11 +49,9 @@ export const roleGuides={
     {
       "title": "*Summary Dashboard*",
       "points": [
-        "*Domain-wise Summary*: compare proposal and experiment totals across domains.",
-        "*Institute-wise Summary*: compare the same totals across institutes. Both tables show portal-wide totals for LDC and Assistant Reviewer users.",
-        "Each table shows Proposals, Experiments, Reviewed Proposals, Pending Proposals, Selected Proposals, Selected Experiments, On Hold Proposals, On Hold Experiments, Not Selected Proposals and Not Selected Experiments, followed by a Total row.",
-        "Use the *Set* filter beside either table heading. Each filter works independently: changing one updates only that table and its Total row. Choose All sets to reset that table.",
-        "Selected totals count saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Undecided (-) choices belong to none of these three groups. Pending includes drafts. Missing or invalid experiment counts are marked incomplete. These totals do not grant access to private reviews."
+        "Domain-wise Summary shows only your configured domain, with Status, Proposals and Experiments columns.",
+        "Rows show Submitted, Selected, On Hold, Not Selected and Selection Pending. Submitted includes every proposal in your domain; Selection Pending includes proposals without a saved Yes, No or On Hold decision.",
+        "Use Set to filter this table. Missing experiment counts are marked incomplete."
       ]
     },
     {
