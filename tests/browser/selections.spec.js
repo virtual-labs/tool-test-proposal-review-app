@@ -67,7 +67,7 @@ test('Admin selected card is read-only and its compact Set filter preserves the 
  await page.getByRole('button',{name:'Clear filters',exact:true}).click();await expect(filter).toHaveValue('');await expect(table).toContainText('A_P1');
  await expect(page.locator('#selectionBtn')).toHaveCount(0);await expect(page.locator('#selectionPage')).toHaveCount(0);await expect(page.getByRole('button',{name:'Save Selections'})).toHaveCount(0);
  await page.getByRole('button',{name:/^Reviewed Proposals/}).click();
- const status=page.getByRole('combobox',{name:'Selection Status',exact:true});await expect(status.locator('option')).toHaveText(['All','Selected','Not Selected','On Hold']);await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('Yes');
+ const status=page.getByRole('combobox',{name:'Selection Status',exact:true});await expect(status.locator('option')).toHaveText(['All','Selected','Not Selected','On Hold','Pending']);await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('Yes');
  await status.selectOption('No');await expect(table.locator('tbody tr')).toHaveCount(0);await status.selectOption('On Hold');await expect(table.locator('tbody tr')).toHaveCount(0);await status.selectOption('Yes');await expect(table).toContainText('A_P1');
  await page.getByRole('button',{name:/^Pending Proposals/}).click();await expect(status).toHaveCount(0);await expect(table.getByRole('columnheader',{name:'Selected',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:/^Reviewed Proposals/}).click();await page.locator('#refreshBtn').click();await expect(status).toHaveValue('');await expect(page.getByRole('button',{name:/^Reviewed Proposals/})).toHaveAttribute('aria-pressed','true');
@@ -93,7 +93,7 @@ test('Admin selected card is read-only and its compact Set filter preserves the 
  await expect(page.locator('#summaryBtn')).toBeVisible();await expect(page.locator('#adminFilterPanel').getByRole('combobox',{name:'Set',exact:true})).toHaveCount(0);
  await expect(page.locator('.review-download-toolbar').getByRole('combobox',{name:'Set',exact:true})).toBeVisible();
  await page.getByRole('button',{name:/^Reviewed Proposals/}).click();const status=page.getByRole('combobox',{name:'Selection Status',exact:true});await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('Yes');
- await expect(status.locator('option')).toHaveText(['All','Selected','Not Selected','On Hold']);
+ await expect(status.locator('option')).toHaveText(['All','Selected','Not Selected','On Hold','Pending']);
  for(const value of ['No','On Hold']){await status.selectOption(value);await expect(table.locator('tbody tr')).toHaveCount(0);}await status.selectOption('Yes');await expect(table).toContainText('A_P1');
  await page.getByRole('button',{name:/^Pending Proposals/}).click();await expect(status).toHaveCount(0);await expect(table.getByRole('columnheader',{name:'Selected',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:/^Reviewed Proposals/}).click();await table.getByRole('button',{name:'View Review',exact:true}).click();await expect(page.locator('#viewPage')).toBeVisible();
@@ -102,3 +102,14 @@ test('Admin selected card is read-only and its compact Set filter preserves the 
  const pdf=page.waitForEvent('download');await download.click();expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
  await page.evaluate(()=>sessionStorage.setItem('portal-view:v1:'+JSON.stringify(['ldc@example.com','PIC'])+':dashboard',JSON.stringify('summary')));await page.reload();await expect(page.locator('#picSummaryPage')).toBeVisible();await expect(page.locator('#summaryBtn')).toBeVisible();
  });
+
+
+test('Admin and PIC Selection Status Pending shows reviewed proposals without a decision',async({page,request})=>{
+ for(const role of ['Admin','PIC']){
+  await request.post('/__test/reset?picSummary=true');await login(page,role==='Admin'?'admin@example.com':'ldc@example.com');if(role==='PIC')await page.locator('#roleSelector').selectOption('PIC');
+  const status=page.getByRole('combobox',{name:'Selection Status',exact:true}),table=page.getByRole('table',{name:'Proposals',exact:true});await status.selectOption('-');
+  await expect(table.locator('tbody [data-column="Proposal ID"]')).toHaveText('A_6');await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('-');
+  await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('B');await expect(table.locator('tbody tr')).toHaveCount(0);await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('A');await expect(table).toContainText('A_6');
+  await status.selectOption('Yes');await expect(table).not.toContainText('A_6');await status.selectOption('-');await page.locator('#refreshBtn').click();await expect(status).toHaveValue('');await page.locator('#logoutBtn').click();
+ }
+});

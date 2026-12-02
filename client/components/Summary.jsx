@@ -43,9 +43,9 @@ export function AdminSummary({group,revision,onError,busy}){
       const experiments=unit==='Experiments';
       const columns=[
         {key:experiments?'experiments':'labs',label:'Total '+unit,missing:'missingExperiments'},
-        {key:experiments?'selectedExperiments':'selectedLabs',label:'Number of '+unit+' Selected',missing:'missingSelectedExperiments'},
-        {key:experiments?'notSelectedExperiments':'notSelectedLabs',label:'Number of '+unit+' Not Selected',missing:'missingNotSelectedExperiments'},
-        {key:experiments?'onHoldExperiments':'onHoldLabs',label:'Number of '+unit+' On Hold',missing:'missingOnHoldExperiments'},
+        {key:experiments?'selectedExperiments':'selectedLabs',label:'Selected',missing:'missingSelectedExperiments'},
+        {key:experiments?'notSelectedExperiments':'notSelectedLabs',label:'Not Selected',missing:'missingNotSelectedExperiments'},
+        {key:experiments?'onHoldExperiments':'onHoldLabs',label:'On Hold',missing:'missingOnHoldExperiments'},
         {key:experiments?'selectionPendingExperiments':'selectionPendingLabs',label:'Selection Pending '+unit,missing:'missingSelectionPendingExperiments'}
       ].map((column,index)=>({...column,className:'summary-status summary-status--'+['submitted','selected','not-selected','on-hold','selection-pending'][index],render:row=><>{row[column.key]}{experiments&&row[column.missing]>0&&<span className="muted small"> (incomplete: {row[column.missing]} proposal(s) missing a valid count)</span>}</>}));
       return <section className="card proposal-region" key={unit}><div className="proposal-sticky-tools"><h3>{unit}</h3></div><Table label={title+' — '+unit} rows={rows} columns={[{key:'name',label},...columns]} footer={<TotalRow rows={rows} columns={columns} labelColumns={1}/>}/></section>;

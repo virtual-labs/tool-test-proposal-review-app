@@ -58,8 +58,8 @@ test('Admin has separate domain and institute summaries with proposal and experi
   const proposals=page.getByRole('table',{name:label+' Summary — Proposals',exact:true});
   const experiments=page.getByRole('table',{name:label+' Summary — Experiments',exact:true});
   await expect(page.getByRole('table')).toHaveCount(2);
-  await expect(proposals.locator('thead th')).toHaveText([label+' ↕','Total Proposals ↕','Number of Proposals Selected ↕','Number of Proposals Not Selected ↕','Number of Proposals On Hold ↕','Selection Pending Proposals ↕']);
-  await expect(experiments.locator('thead th')).toHaveText([label+' ↕','Total Experiments ↕','Number of Experiments Selected ↕','Number of Experiments Not Selected ↕','Number of Experiments On Hold ↕','Selection Pending Experiments ↕']);
+  await expect(proposals.locator('thead th')).toHaveText([label+' ↕','Total Proposals ↕','Selected ↕','Not Selected ↕','On Hold ↕','Selection Pending Proposals ↕']);
+  await expect(experiments.locator('thead th')).toHaveText([label+' ↕','Total Experiments ↕','Selected ↕','Not Selected ↕','On Hold ↕','Selection Pending Experiments ↕']);
   await expect(proposals.locator('tbody tr')).toHaveCount(groups);
   await expect(proposals.locator('tfoot td')).toHaveText(['2','0','0','0','2']);
   await expect(experiments.locator('tfoot td')).toHaveText(['4 (incomplete: 1 proposal(s) missing a valid count)','0','0','0','4 (incomplete: 1 proposal(s) missing a valid count)']);
