@@ -1,4 +1,4 @@
-import React,{useState,useEffect,useRef} from 'react';
+import React,{useState,useEffect,useRef,useId} from 'react';
 import {sortedRows} from '../table-sort.js';
 export {Help,UserGuide} from './Guides.jsx';
 import {SET_OPTIONS} from '../../shared/proposal-set.js';
@@ -44,4 +44,19 @@ export function DisplayDate({value}){
   const full=String(value||'—');
   const date=full.match(/^(\d{1,2} [A-Za-z]{3} \d{4})(?:,|$)/)?.[1]||full;
   return <span title={full}>{date}</span>;
+}
+
+
+export function SelectionStatusFilter({value='',onChange,busy=false}){
+ const [open,setOpen]=useState(false),root=useRef(null),trigger=useRef(null),id=useId();
+ const options=[['Yes','Selected'],['No','Not Selected'],['On Hold','On Hold'],['-','Pending']],selected=value?value.split('|'):[];
+ useEffect(()=>{
+  if(!open)return;
+  const outside=event=>{if(!root.current?.contains(event.target))setOpen(false);};
+  const escape=event=>{if(event.key==='Escape'){setOpen(false);trigger.current?.focus();}};
+  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
+  return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
+ },[open]);
+ const text=selected.length?options.filter(([key])=>selected.includes(key)).map(([,label])=>label).join(', '):'All';
+ return <div className="compact-set-filter selection-status-filter" ref={root} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}><span>Selection Status</span><button ref={trigger} type="button" className="secondary compact selection-status-trigger" aria-label="Selection Status" aria-expanded={open&&!busy} aria-controls={id} disabled={busy} data-value={value} onClick={()=>setOpen(!open)}>{text}<span aria-hidden="true"> ▾</span></button>{open&&!busy&&<div id={id} role="group" aria-label="Selection Status options" className="selection-status-options"><label><input type="checkbox" checked={!selected.length} onChange={()=>onChange('')}/>All</label>{options.map(([key,label])=><label key={key}><input type="checkbox" checked={selected.includes(key)} onChange={event=>{const next=event.target.checked?[...selected,key]:selected.filter(item=>item!==key);onChange(options.filter(([item])=>next.includes(item)).map(([item])=>item).join('|'));}}/>{label}</label>)}</div>}</div>;
 }

@@ -230,4 +230,9 @@ dialog textarea { min-height:180px; }
 .summary-status .muted { color:#475569; font-weight:400; }
 
 .reviewer-progress tfoot th, .reviewer-progress tfoot td { border-top:2px solid #315f68; background:transparent; color:#253b43; font-weight:700; }
-.compact-set-filter select[multiple] { min-height:130px; width:160px; }
+ .selection-status-filter { position:relative; }
+.selection-status-trigger { min-width:160px; max-width:260px; white-space:normal; text-align:left; margin:0; }
+.selection-status-options { position:absolute; top:100%; right:0; z-index:5; min-width:190px; padding:8px; border:1px solid #b4c5c9; border-radius:6px; background:#fff; box-shadow:0 6px 18px #253b4326; }
+.selection-status-options label { display:flex; align-items:center; gap:10px; padding:8px; margin:0; cursor:pointer; }
+.selection-status-options input { width:18px; height:18px; margin:0; flex:none; }
+.selection-status-options label:hover { background:#f0f5f2; }

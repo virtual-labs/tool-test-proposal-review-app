@@ -163,7 +163,7 @@ export const roleGuides={
     {
       "title": "*Review Dashboard*",
       "points": [
-        "*Reviewed Proposals*: inspect completed assessments with *View Review* and download eligible reviews. The Selected column shows saved choices. Use *Selection Status* beside *Set* to select one or more of Selected (Yes), Not Selected (No), On Hold and Pending (-), or All. Hold Ctrl (Windows) or Command (Mac) to select multiple options. This filter appears only in this card.",
+        "*Reviewed Proposals*: inspect completed assessments with *View Review* and download eligible reviews. The Selected column shows saved choices. Use *Selection Status* beside *Set* to select one or more of Selected (Yes), Not Selected (No), On Hold and Pending (-), or All. Open the Selection Status dropdown and check multiple options. Choose All to reset. This filter appears only in this card.",
         "*Pending Proposals*: monitor proposals awaiting final review, including saved drafts. Draft answers remain private.",
         "*Selected Proposals*: view saved Yes choices, experiment counts, ranks and read-only Remarks. Use *View* to read a remark. Overall Score is out of 42.",
         "Use *Domain*, *Institute* and *Reviewer* filters together with the compact *Set* selector at the right of the table toolbar. *Clear filters* restores the full list. Selecting a *Domain* limits *Institute* and *Reviewer* options to that domain. A choice that no longer applies resets to All; compatible choices remain selected. Choosing All domains restores all options.",
@@ -253,7 +253,7 @@ export const roleGuides={
       "title": "*PIC Dashboard*",
       "points": [
         "This dashboard shows proposals belonging to your configured institute. If you also have LDC access, choose PIC under *Active Role*.",
-        "*Reviewed Proposals*: use *View Review* to read submitted assessments and reviewer names, or download eligible reviews. The Selected column shows saved choices. Use *Selection Status* beside *Set* to select one or more of Selected (Yes), Not Selected (No), On Hold and Pending (-), or All. Hold Ctrl (Windows) or Command (Mac) to select multiple options. This filter is shown only in this card.",
+        "*Reviewed Proposals*: use *View Review* to read submitted assessments and reviewer names, or download eligible reviews. The Selected column shows saved choices. Use *Selection Status* beside *Set* to select one or more of Selected (Yes), Not Selected (No), On Hold and Pending (-), or All. Open the Selection Status dropdown and check multiple options. Choose All to reset. This filter is shown only in this card.",
         "*Pending Proposals*: monitor institute proposals awaiting a final review. Drafts count as pending, but their answers remain private.",
         "*Selected Proposals*: view institute proposals with saved Yes choices and read-only Remarks. Overall Score is hidden for PIC. There is no *My Selection Dashboard* for PIC.",
         "Use *Domain* and *Status* in the top filter panel. The compact *Set* filter is at the right of the proposal-table toolbar, like Admin. *Clear filters* restores the institute list. Institute and Reviewer filters are not shown.",
