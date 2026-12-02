@@ -236,3 +236,5 @@ dialog textarea { min-height:180px; }
 .selection-status-options label { display:flex; align-items:center; gap:10px; padding:8px; margin:0; cursor:pointer; }
 .selection-status-options input { width:18px; height:18px; margin:0; flex:none; }
 .selection-status-options label:hover { background:#f0f5f2; }
+
+.review-download-toolbar button.selection-status-trigger { background:#fff; color:#000; border:1px solid #aeb9c8; padding:8px 10px; }

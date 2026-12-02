@@ -122,8 +122,17 @@ test('Admin and PIC Selection Status Pending shows reviewed proposals without a 
 
 
 test('Selection Status dropdown supports checkboxes, keyboard and outside dismissal',async({page,request})=>{
- await request.post('/__test/reset?picSummary=true');await login(page,'admin@example.com');const trigger=page.getByRole('button',{name:'Selection Status',exact:true});await trigger.click();const group=page.getByRole('group',{name:'Selection Status options'});
+ await request.post('/__test/reset?picSummary=true');await login(page,'admin@example.com');const trigger=page.getByRole('button',{name:'Selection Status',exact:true});await expect(trigger).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(trigger).toHaveCSS('color','rgb(0, 0, 0)');await expect(trigger).toHaveCSS('border-color','rgb(174, 185, 200)');await trigger.click();const group=page.getByRole('group',{name:'Selection Status options'});
  await group.getByRole('checkbox',{name:'Selected',exact:true}).check();await expect(trigger).toHaveAttribute('aria-expanded','true');await group.getByRole('checkbox',{name:'Pending',exact:true}).check();await expect(trigger).toHaveText('Selected, Pending ▾');await group.getByRole('checkbox',{name:'Selected',exact:true}).uncheck();await expect(trigger).toHaveText('Pending ▾');
  await page.keyboard.press('Escape');await expect(trigger).toBeFocused();await trigger.press('Enter');await expect(group).toBeVisible();await page.locator('#adminTitle').click();await expect(group).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});await trigger.click();await expect(group).toBeVisible();const bounds=await group.boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(390);await page.screenshot({path:'test-results/selection-status-checkbox-dropdown-mobile.png',fullPage:true});
+});
+
+
+test('Admin ranked table has a select-all checkbox only in the ranked Select heading',async({page,request})=>{
+ await request.post('/__test/reset');await login(page,'admin@example.com');
+ await page.route('**/api',async route=>{if(route.request().postDataJSON()?.action!=='getAdminRankings')return route.continue();return route.fulfill({json:{ok:true,result:{rows:[{id:'P1',name:'One',rank:1,downloadable:true},{id:'P2',name:'Two',rank:2,downloadable:true},{id:'P3',name:'Three',rank:3,downloadable:false}],unrankedRows:[],filterOptions:{}}}});});
+ await page.locator('#rankingBtn').click();const table=page.getByRole('table',{name:'Rank monitoring',exact:true}),all=table.getByRole('checkbox',{name:'Select all reviews in this list',exact:true});await expect(all).not.toBeChecked();await all.check();for(const id of ['P1','P2'])await expect(table.getByRole('checkbox',{name:'Select review '+id,exact:true})).toBeChecked();await expect(table.getByRole('checkbox',{name:'Select review P3',exact:true})).toHaveCount(0);
+ await table.getByRole('checkbox',{name:'Select review P1',exact:true}).uncheck();await expect(all).not.toBeChecked();await all.check();await all.uncheck();for(const id of ['P1','P2'])await expect(table.getByRole('checkbox',{name:'Select review '+id,exact:true})).not.toBeChecked();
+ await page.getByRole('button',{name:/^Unranked Proposals/}).click();await expect(all).toHaveCount(0);await expect(table.getByRole('columnheader',{name:'Select',exact:true})).toHaveCount(1);
 });
