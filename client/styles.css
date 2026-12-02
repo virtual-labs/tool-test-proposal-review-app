@@ -80,7 +80,7 @@
     .review-download-files a { display: inline-block; overflow-wrap: anywhere; margin: 4px 0; }
     table { width: 100%; border-collapse: collapse; text-align: center; }
     th, td { padding: 12px 10px; border-bottom: 1px solid #dde3eb; vertical-align: middle; }
-    th { background: #f4f6fa; font-size: 14px; white-space:nowrap; }
+    th { background: transparent; font-size: 14px; white-space:nowrap; }
     /* Keep metadata compact; let proposal names use the remaining table space. */
     [data-column="Domain"] { white-space:nowrap; }
     [data-column="S.No."], [data-column="Select"],
@@ -120,7 +120,7 @@
     #proposalCard .actions { align-items:center; }
     #proposalCard .actions .link { margin:0; padding:8px 12px; font-size:14px; line-height:1.5; width:auto; white-space:nowrap; }
     button.view-action, a.view-action, #proposalCard .actions a.view-action, td button, td button.compact, td a.link, .review-download-toolbar button { display:inline-block; flex:none; min-width:0; width:auto; margin:0; padding:8px 12px; border:0; border-radius:6px; background:#315f68; color:white; font:14px/1.5 Arial,sans-serif; text-decoration:none; white-space:nowrap; vertical-align:middle; }
-    th { background: #f0f5f2; } tr:last-child td { border-bottom: 0; }
+    th { background: transparent; } tr:last-child td { border-bottom: 0; }
     #domainFilter { max-width: 320px; margin-bottom: 16px; }
     @media (max-width: 650px) { .stats { grid-template-columns: 1fr; gap: 10px; } .stat { padding: 16px; } .stat strong { font-size: 27px; } .brand { gap: 12px; flex-wrap: wrap; } .brand img { width: 55px; height: 52px; } .brand h1 { font-size: 19px; } }
 
@@ -195,7 +195,7 @@ dialog textarea { min-height:180px; }
 .proposal-region { position:relative; }
 .proposal-sticky-tools { position:sticky; top:0; z-index:3; background:#fff; padding:1px 0; }
 .page-sticky-table thead { position:relative; z-index:2; }
-.page-sticky-table th { background:#f0f5f2; }
+.page-sticky-table th { background:#fff; }
 @media print { .proposal-sticky-tools { position:static; } .page-sticky-table thead { transform:none !important; } }
 
 /* Keep the user guide close control available while reading. */
@@ -218,13 +218,16 @@ dialog textarea { min-height:180px; }
 #ldcSummaryPage thead th { white-space:nowrap; }
 
 /* Shared selection-status palette for PIC/LDC rows and Admin columns. */
-.summary-status--submitted { --summary-bg:#eff6ff; --summary-text:#1e40af; }
-.summary-status--selected { --summary-bg:#f0fdf4; --summary-text:#166534; }
-.summary-status--on-hold { --summary-bg:#fffbeb; --summary-text:#92400e; }
-.summary-status--not-selected { --summary-bg:#fef2f2; --summary-text:#991b1b; }
-.summary-status--selection-pending { --summary-bg:#f5f3ff; --summary-text:#5b21b6; }
+.summary-status--submitted { --summary-text:#1e40af; }
+.summary-status--selected { --summary-text:#166534; }
+.summary-status--on-hold { --summary-text:#92400e; }
+.summary-status--not-selected { --summary-text:#991b1b; }
+.summary-status--selection-pending { --summary-text:#5b21b6; }
 .summary-status, .summary-status > td { color:var(--summary-text); }
-.summary-value, th.summary-status .sort-column { background-color:var(--summary-bg); color:var(--summary-text); border-radius:4px; padding:2px 5px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+.summary-value, th.summary-status .sort-column { color:var(--summary-text);  }
 
 .summary-status--submitted, .summary-status--submitted > td { font-weight:700; }
 .summary-status .muted { color:#475569; font-weight:400; }
+
+.reviewer-progress tfoot th, .reviewer-progress tfoot td { border-top:2px solid #315f68; background:transparent; color:#253b43; font-weight:700; }
+.compact-set-filter select[multiple] { min-height:130px; width:160px; }

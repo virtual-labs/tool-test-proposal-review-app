@@ -40,3 +40,8 @@ test('selection pending reconciles PIC and Admin totals for blank, dash, invalid
   }
  }
 });
+
+
+test('reviewer selection pending counts submitted undecided reviews, not unreviewed assignments',()=>{
+ const tables=picSummaryTables();for(const role of ['Admin','PIC']){const reviewers=read(tables,{},role).reviewers;assert.equal(reviewers.reduce((n,r)=>n+r.selectionPending,0),1);for(const row of reviewers)assert.equal(row.reviewed,row.selected+row.notSelected+row.onHold+row.selectionPending);}
+});

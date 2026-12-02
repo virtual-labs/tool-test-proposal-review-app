@@ -591,6 +591,7 @@ function getAdminData(token, filters) {
       selected: submitted.filter(e=>e.summary.selected==='Yes').length,
       notSelected: submitted.filter(e=>e.summary.selected==='No').length,
       onHold: submitted.filter(e=>e.summary.selected==='On Hold').length,
+      selectionPending: submitted.filter(e=>!['Yes','No','On Hold'].includes(e.summary.selected)).length,
       open: assigned.filter(e => e.summary.state !== 'reviewed' && (!e.claimEmail || e.claimEmail === who.email)).length};
   });
   // PIC progress follows institute-owned proposals, not the reviewer's institute.
