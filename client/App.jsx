@@ -97,7 +97,7 @@ export function App(){
       {activeView==='domain'&&user.role==='LDC'&&<section id="domainPage"><div className="dashboard-intro"><h2>{app.domain.name} Dashboard</h2><p className="muted">Select Reviewed Proposals to see completion information and ranks, or Ranked Proposals to see saved ranks. To assign or change your own ranks, open My Rank Dashboard.</p></div><Board board={app.domain} onShare={shareReviews} scope="domain" {...actions}/></section>}
       {activeView==='assistant'&&user.role==='LDC'&&<AssistantInbox rows={app.assistantReviews} {...actions}/>}
       {activeView==='selection'&&user.role==='LDC'&&<SelectionDashboard sharedRows={app.domain.shared} onShare={shareReviews} user={user} revision={revision} onError={report} selectionEditor={{edits:selectionEdits,onChange:changeSelection,onSubmit:submitSelections}} {...actions}/>}
-      {activeView==='selection'&&user.role==='Admin'&&<AdminSelectionDashboard revision={revision} onError={report} busy={busy}/>}
+      {activeView==='selection'&&user.role==='Admin'&&<AdminSelectionDashboard onDownload={download} revision={revision} onError={report} busy={busy}/>}
       {activeView==='reviewers'&&user.role==='Admin'&&<ReviewerDashboard revision={revision} onError={report} busy={busy}/>}
       {activeView==='summary'&&user.role==='PIC'&&<PicSummaryDashboard revision={revision} onError={report} busy={busy}/>}
       {activeView==='summary'&&user.role==='LDC'&&<LdcSummary user={user} revision={revision} onError={report} busy={busy}/>}
