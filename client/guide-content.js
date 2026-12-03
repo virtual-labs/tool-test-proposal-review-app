@@ -163,11 +163,20 @@ export const roleGuides={
     {
       "title": "*Review Dashboard*",
       "points": [
-        "*Reviewed Proposals*: inspect completed assessments with *View Review* and download eligible reviews. The Selected column shows saved choices. Use *Selection Status* beside *Set* to select one or more of Selected (Yes), Not Selected (No), On Hold and Pending (-), or All. Open the Selection Status dropdown and check multiple options. Choose All to reset. This filter appears only in this card.",
+        "*Reviewed Proposals*: inspect completed assessments with View Review and download eligible reviews. Selection monitoring is available in Selection Dashboard.",
         "*Pending Proposals*: monitor proposals awaiting final review, including saved drafts. Draft answers remain private.",
-        "*Selected Proposals*: view saved Yes choices, experiment counts, ranks and read-only Remarks. Use *View* to read a remark. Overall Score is out of 42.",
+        "Open *Selection Dashboard* for Selected Proposals, On Hold Proposals, Not Selected Proposals and Selection Pending Proposals. Its read-only table shows proposal details, experiment counts, reviewer, institute, selection status and remarks. Use Domain, Institute, Reviewer, Set and checkbox Selection Status filters.",
         "Use *Domain*, *Institute* and *Reviewer* filters together with the compact *Set* selector at the right of the table toolbar. *Clear filters* restores the full list. Selecting a *Domain* limits *Institute* and *Reviewer* options to that domain. A choice that no longer applies resets to All; compatible choices remain selected. Choosing All domains restores all options.",
         "*Domain Progress*: check reviewed and pending counts by domain. The Total row follows the active filters."
+      ]
+    },
+    {
+      "title": "*Selection Dashboard*",
+      "points": [
+        "*Selected Proposals*: monitor saved Yes decisions. *On Hold Proposals* and *Not Selected Proposals* show saved On Hold and No decisions.",
+        "*Selection Pending Proposals*: see proposals without a saved decision, including proposals awaiting review.",
+        "The read-only table shows proposal ID, name, experiments, reviewer, institute, selection status and remarks. It has no Domain Progress table.",
+        "Use Domain, Institute, Reviewer and Set filters. Open Selection Status to combine multiple decisions; All shows every decision category. Filter options are alphabetical."
       ]
     },
     {
@@ -183,7 +192,7 @@ export const roleGuides={
     {
       "title": "*Rank Dashboard*",
       "points": [
-        "*Ranked Proposals*: view saved rankings for all institutes. Use *View Review*, *View Proposal* and the justification *View* control to inspect supporting information.",
+        "*Ranked Proposals*: view saved rankings for all institutes. Use *View Review* and the justification *View* control to inspect supporting information.",
         "*Unranked Proposals*: view completed reviews that do not have a valid saved rank. These are reviewed proposals, not pending reviews.",
         "Each reviewer has a separate ranking list within each domain and set. Rank / Reviewer Total compares the rank with that reviewer’s reviewed proposals in the same domain and set, including other institutes. This dashboard is read-only.",
         "Use the available filters and *Set* to narrow the list. Download eligible completed reviews with *Download Selected Reviews*."

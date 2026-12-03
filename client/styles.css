@@ -238,3 +238,7 @@ dialog textarea { min-height:180px; }
 .selection-status-options label:hover { background:#f0f5f2; }
 
 .review-download-toolbar button.selection-status-trigger { background:#fff; color:#000; border:1px solid #aeb9c8; padding:8px 10px; }
+
+.admin-workspace .compact-set-filter { font-weight:700; }
+.admin-workspace .compact-set-filter select, .admin-workspace .selection-status-trigger, .admin-workspace .selection-status-options label, .admin-workspace option { font-weight:400; }
+@media(min-width:1100px){ main.admin-workspace { max-width:1440px; } .admin-workspace #appNav { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; } .admin-workspace #appNav button { width:100%; padding:8px 5px; white-space:nowrap; font-size:14px; } .admin-workspace #appNav #refreshBtn { grid-column:1/-1; justify-self:end; width:auto; } }

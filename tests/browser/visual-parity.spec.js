@@ -13,10 +13,10 @@ test('original portal layout with restored palette and all role screens at deskt
   await expect(page.locator('body')).toHaveCSS('color','rgb(37, 59, 67)');
   await page.screenshot({path:`test-results/ui-login-${width}.png`,fullPage:true});
   for(const [email,role] of [['ldc@example.com','ldc'],['admin@example.com','admin'],['assistant@example.com','assistant']]){
-   await request.post('/__test/clear-limits');await login(page,email);
+   await request.post('/__test/clear-limits');await login(page,email);await page.locator(role==='admin'?'#adminBtn':'#workspaceBtn').click();
    await expect(page.locator('.dashboard-intro h2').first()).toHaveCSS('font-size',await reference.locator('h2').evaluate(e=>getComputedStyle(e).fontSize));
    if(width===390)expect((await page.locator('.brand-copy').boundingBox()).width).toBeGreaterThan(200);
-   await expect(page.locator('#appNav button').first()).toHaveCSS('padding','8px 14px');
+   await expect(page.locator('#appNav button').first()).toHaveCSS('padding',role==='admin'&&width>=1100?'8px 5px':'8px 14px');
    for(const nav of await page.locator('#appNav button:not(#refreshBtn)').all()){
     await nav.click();await expect(page.getByRole('status').filter({hasText:/Loading/})).toHaveCount(0);
     const id=await nav.getAttribute('id');await page.screenshot({path:`test-results/ui-${role}-${id}-${width}.png`,fullPage:true});

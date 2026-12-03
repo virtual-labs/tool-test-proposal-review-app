@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 async function login(page,email='ldc@example.com'){await page.goto('/');await page.locator('#email').fill(email);await page.locator('#sendBtn').click();await expect(page.locator('#otpForm')).toBeVisible();const {code}=await(await page.request.get('/__test/mailbox?email='+encodeURIComponent(email))).json();await page.locator('#otp').fill(code);await page.locator('#verifyBtn').click();await expect(page.locator('#appNav')).toBeVisible();}
 async function chooseStatus(page,values){
- const button=page.getByRole('button',{name:'Selection Status',exact:true});if(await button.getAttribute('aria-expanded')!=='true')await button.click();
+ const button=page.locator('button.selection-status-trigger');if(await button.getAttribute('aria-expanded')!=='true')await button.click();
  const group=page.getByRole('group',{name:'Selection Status options'});await group.getByRole('checkbox',{name:'All',exact:true}).check();
  for(const value of Array.isArray(values)?values:[values])if(value)await group.getByRole('checkbox',{name:({'Yes':'Selected','No':'Not Selected','On Hold':'On Hold','-':'Pending'})[value],exact:true}).check();
  await page.keyboard.press('Escape');await expect(button).toHaveAttribute('aria-expanded','false');
@@ -51,35 +51,16 @@ test('LDC submits Yes/No selections and the filtered Domain card reflects saved 
  await page.locator('#domainBtn').click();await page.getByRole('button',{name:/^Selected Proposals/}).click();await expect(page.getByRole('table',{name:'Proposals',exact:true}).locator('tbody tr')).toHaveCount(0);
 });
 
-test('Admin selected card is read-only and its compact Set filter preserves the active card',async({page,request})=>{
- await request.post('/__test/reset?sets=true');await login(page);
- const saved=await page.evaluate(async()=>{
-  const call=async(action,data)=>(await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,args:['cookie',data]})})).json();
-  const submitted=await call('submitReview',{proposalId:'A_P1',draftVersion:'',clarity:5,academicRelevance:5,pedagogicalNeed:5,quality:5,experimentDesign:5,jobRelevance:5,userExperience:5,overallRating:5});
-  if(!submitted.ok)return submitted;
-  return call('saveProposalSelections',{selections:[{id:'A_P1',selected:'Yes',expectedSelected:'-',version:''}]});
- });expect(saved.ok).toBe(true);
- await page.locator('#logoutBtn').click();await login(page,'admin@example.com');
- await page.getByRole('button',{name:/^Selected Proposals/}).click();
- const table=page.getByRole('table',{name:'Proposals',exact:true});await expect(table).toContainText('A_P1');
- await expect(page.getByRole('button',{name:'Save Selections',exact:true})).toHaveCount(0);
- await expect(page.getByRole('combobox',{name:/Selected for/})).toHaveCount(0);
- await expect(page.locator('#adminFilterPanel').getByRole('combobox',{name:'Set',exact:true})).toHaveCount(0);
- const filter=page.getByRole('combobox',{name:'Set',exact:true}),selectAll=await page.getByRole('button',{name:'Select All',exact:true}).boundingBox(),box=await filter.boundingBox();expect(box.x).toBeGreaterThan(selectAll.x+selectAll.width);expect(Math.abs(box.y-selectAll.y)).toBeLessThan(8);
- const cards=await page.locator('#adminPage .stat').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));expect(cards).toHaveLength(3);expect(new Set(cards).size).toBe(1);
- await filter.selectOption('B');await expect(page.getByRole('button',{name:/^Selected Proposals/})).toHaveAttribute('aria-pressed','true');await expect(table.locator('tbody tr')).toHaveCount(0);
- await filter.selectOption('A');await expect(table).toContainText('A_P1');
- await page.getByRole('combobox',{name:'Institute',exact:true}).selectOption('other institute');await expect(table.locator('tbody tr')).toHaveCount(0);
- await page.getByRole('button',{name:'Clear filters',exact:true}).click();await expect(filter).toHaveValue('');await expect(table).toContainText('A_P1');
- await expect(page.locator('#selectionBtn')).toHaveCount(0);await expect(page.locator('#selectionPage')).toHaveCount(0);await expect(page.getByRole('button',{name:'Save Selections'})).toHaveCount(0);
- await page.getByRole('button',{name:/^Reviewed Proposals/}).click();
- const status=page.getByRole('button',{name:'Selection Status',exact:true});await status.click();await expect(page.getByRole('group',{name:'Selection Status options'}).getByRole('checkbox')).toHaveCount(5);await page.keyboard.press('Escape');await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('Yes');
- await chooseStatus(page,'No');await expect(table.locator('tbody tr')).toHaveCount(0);await chooseStatus(page,'On Hold');await expect(table.locator('tbody tr')).toHaveCount(0);await chooseStatus(page,'Yes');await expect(table).toContainText('A_P1');
- await page.getByRole('button',{name:/^Pending Proposals/}).click();await expect(status).toHaveCount(0);await expect(table.getByRole('columnheader',{name:'Selected',exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:/^Reviewed Proposals/}).click();await page.locator('#refreshBtn').click();await expect(status).toHaveAttribute('data-value','');await expect(page.getByRole('button',{name:/^Reviewed Proposals/})).toHaveAttribute('aria-pressed','true');
- await chooseStatus(page,'No');await page.reload();await expect(status).toHaveAttribute('data-value','');
- await page.locator('#reviewerDashboardBtn').click();const reviewers=page.getByRole('table',{name:'Reviewer progress'});await expect(reviewers.locator('thead th')).toHaveText(['Reviewer ↑','Domain ↕','Assigned ↕','Pending ↕','Reviewed ↕','Ranked ↕','Selected ↕','Not Selected ↕','On Hold ↕','Selection Pending ↕']);const names=await reviewers.locator('tbody [data-column="Reviewer"]').allTextContents();expect(names).toEqual([...names].sort((a,b)=>a.localeCompare(b)));
- await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+test('Admin separates selection monitoring and keeps navigation on one desktop row',async({page,request})=>{
+ await request.post('/__test/reset?picSummary=true');await login(page,'admin@example.com');
+ await expect(page.getByRole('button',{name:/^Selected Proposals/})).toHaveCount(0);await expect(page.locator('button.selection-status-trigger')).toHaveCount(0);await expect(page.getByRole('columnheader',{name:'Selected',exact:true})).toHaveCount(0);
+ await page.setViewportSize({width:1440,height:900});const nav=await page.locator('#appNav button:not(#refreshBtn)').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));expect(nav).toHaveLength(7);expect(new Set(nav).size).toBe(1);
+ await page.locator('#selectionBtn').click();const table=page.getByRole('table',{name:'Selection proposals',exact:true});await expect(page.locator('#adminSelectionPage .stat')).toHaveCount(4);await expect(table.locator('thead th')).toHaveText(['S.No.','Proposal ID ↑','Proposal Name ↕','Experiments ↕','Reviewer ↕','Institute ↕','Selection Status ↕','Remarks']);
+ for(const [label,count] of [['Selected Proposals',3],['On Hold Proposals',1],['Not Selected Proposals',1],['Selection Pending Proposals',2]]){await page.getByRole('button',{name:new RegExp('^'+label)}).click();await expect(table.locator('tbody tr')).toHaveCount(count);}
+ await expect(page.getByRole('table',{name:'Domain progress'})).toHaveCount(0);await expect(page.locator('.selection-status-filter > span')).toHaveCSS('font-weight','700');await expect(page.getByRole('combobox',{name:'Set',exact:true}).locator('..')).toHaveCSS('font-weight','700');await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveCSS('font-weight','400');await page.locator('button.selection-status-trigger').click();await expect(page.getByRole('group',{name:'Selection Status options'}).locator('label').first()).toHaveCSS('font-weight','400');await page.keyboard.press('Escape');await chooseStatus(page,['Yes','-']);await expect(table.locator('tbody tr')).toHaveCount(5);await chooseStatus(page,'');await expect(table.locator('tbody tr')).toHaveCount(7);
+ await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('B');await expect(table.locator('tbody tr')).toHaveCount(2);
+ for(const select of await page.locator('#adminSelectionPage select').all()){const labels=await select.locator('option').allTextContents();expect(labels.slice(1)).toEqual(labels.slice(1).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'})));}
+ await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'test-results/admin-selection-mobile.png',fullPage:true});
 });
 
  test('PIC selected table has the requested columns and read-only remarks',async({page,request})=>{
@@ -98,7 +79,7 @@ test('Admin selected card is read-only and its compact Set filter preserves the 
  await expect(page.locator('#selectionBtn')).toHaveCount(0);
  await expect(page.locator('#summaryBtn')).toBeVisible();await expect(page.locator('#adminFilterPanel').getByRole('combobox',{name:'Set',exact:true})).toHaveCount(0);
  await expect(page.locator('.review-download-toolbar').getByRole('combobox',{name:'Set',exact:true})).toBeVisible();
- await page.getByRole('button',{name:/^Reviewed Proposals/}).click();const status=page.getByRole('button',{name:'Selection Status',exact:true});await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('Yes');
+ await page.getByRole('button',{name:/^Reviewed Proposals/}).click();const status=page.locator('button.selection-status-trigger');await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('Yes');
  await status.click();await expect(page.getByRole('group',{name:'Selection Status options'}).getByRole('checkbox')).toHaveCount(5);await page.keyboard.press('Escape');
  for(const value of ['No','On Hold']){await chooseStatus(page,value);await expect(table.locator('tbody tr')).toHaveCount(0);}await chooseStatus(page,'Yes');await expect(table).toContainText('A_P1');
  await page.getByRole('button',{name:/^Pending Proposals/}).click();await expect(status).toHaveCount(0);await expect(table.getByRole('columnheader',{name:'Selected',exact:true})).toHaveCount(0);
@@ -112,19 +93,19 @@ test('Admin selected card is read-only and its compact Set filter preserves the 
 
 test('Admin and PIC Selection Status Pending shows reviewed proposals without a decision',async({page,request})=>{
  for(const role of ['Admin','PIC']){
-  await request.post('/__test/reset?picSummary=true');await login(page,role==='Admin'?'admin@example.com':'ldc@example.com');if(role==='PIC')await page.locator('#roleSelector').selectOption('PIC');
-  const status=page.getByRole('button',{name:'Selection Status',exact:true}),table=page.getByRole('table',{name:'Proposals',exact:true});await chooseStatus(page,'-');
-  await expect(table.locator('tbody [data-column="Proposal ID"]')).toHaveText('A_6');await expect(table.locator('tbody [data-column="Selected"]')).toHaveText('-');
+  await request.post('/__test/reset?picSummary=true');await login(page,role==='Admin'?'admin@example.com':'ldc@example.com');if(role==='PIC')await page.locator('#roleSelector').selectOption('PIC');else await page.locator('#selectionBtn').click();
+  const status=page.locator('button.selection-status-trigger'),table=page.getByRole('table',{name:role==='Admin'?'Selection proposals':'Proposals',exact:true});await chooseStatus(page,'-');
+  await expect(table.locator('tbody [data-column="Proposal ID"]')).toHaveText(role==='Admin'?['A_5','A_6']:['A_6']);
   await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('B');await expect(table.locator('tbody tr')).toHaveCount(0);await page.getByRole('combobox',{name:'Set',exact:true}).selectOption('A');await expect(table).toContainText('A_6');
-  await chooseStatus(page,['Yes','-']);await expect(status).toHaveAttribute('data-value','Yes|-');await expect(table).toContainText('A_1');await expect(table).toContainText('A_2');await expect(table).toContainText('A_6');await expect(table).not.toContainText('B_3');await chooseStatus(page,'Yes');await expect(table).not.toContainText('A_6');await chooseStatus(page,'-');await page.locator('#refreshBtn').click();await expect(status).toHaveAttribute('data-value','');if(role==='Admin')await page.locator('#reviewerDashboardBtn').click();const progress=page.getByRole('table',{name:'Reviewer progress',exact:true});await expect(progress.getByRole('columnheader',{name:'Selection Pending'})).toHaveCount(1);await expect(progress.locator('tfoot td').last()).toHaveText('1');await expect(progress.locator('tfoot td').last()).toHaveCSS('border-top-width','2px');await expect(progress.locator('tfoot td').last()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await page.locator('#logoutBtn').click();
+  await chooseStatus(page,['Yes','-']);await expect(status).toHaveAttribute('data-value','-|Yes');await expect(table).toContainText('A_1');await expect(table).toContainText('A_2');await expect(table).toContainText('A_6');await expect(table).not.toContainText('B_3');await chooseStatus(page,'Yes');await expect(table).not.toContainText('A_6');await chooseStatus(page,'-');await page.locator('#refreshBtn').click();await expect(status).toHaveAttribute('data-value',role==='Admin'?'Yes':'');if(role==='Admin')await page.locator('#reviewerDashboardBtn').click();const progress=page.getByRole('table',{name:'Reviewer progress',exact:true});await expect(progress.getByRole('columnheader',{name:'Selection Pending'})).toHaveCount(1);await expect(progress.locator('tfoot td').last()).toHaveText('1');await expect(progress.locator('tfoot td').last()).toHaveCSS('border-top-width','2px');await expect(progress.locator('tfoot td').last()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await page.locator('#logoutBtn').click();
  }
 });
 
 
 test('Selection Status dropdown supports checkboxes, keyboard and outside dismissal',async({page,request})=>{
- await request.post('/__test/reset?picSummary=true');await login(page,'admin@example.com');const trigger=page.getByRole('button',{name:'Selection Status',exact:true});await expect(trigger).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(trigger).toHaveCSS('color','rgb(0, 0, 0)');await expect(trigger).toHaveCSS('border-color','rgb(174, 185, 200)');await trigger.click();const group=page.getByRole('group',{name:'Selection Status options'});
- await group.getByRole('checkbox',{name:'Selected',exact:true}).check();await expect(trigger).toHaveAttribute('aria-expanded','true');await group.getByRole('checkbox',{name:'Pending',exact:true}).check();await expect(trigger).toHaveText('Selected, Pending ▾');await group.getByRole('checkbox',{name:'Selected',exact:true}).uncheck();await expect(trigger).toHaveText('Pending ▾');
- await page.keyboard.press('Escape');await expect(trigger).toBeFocused();await trigger.press('Enter');await expect(group).toBeVisible();await page.locator('#adminTitle').click();await expect(group).toHaveCount(0);
+ await request.post('/__test/reset?picSummary=true');await login(page,'admin@example.com');await page.locator('#selectionBtn').click();const trigger=page.locator('button.selection-status-trigger');await expect(trigger).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(trigger).toHaveCSS('color','rgb(0, 0, 0)');await expect(trigger).toHaveCSS('border-color','rgb(174, 185, 200)');await trigger.click();const group=page.getByRole('group',{name:'Selection Status options'});
+ await group.getByRole('checkbox',{name:'Selected',exact:true}).check();await expect(trigger).toHaveAttribute('aria-expanded','true');await group.getByRole('checkbox',{name:'Pending',exact:true}).check();await expect(trigger).toHaveText('Pending, Selected ▾');await group.getByRole('checkbox',{name:'Selected',exact:true}).uncheck();await expect(trigger).toHaveText('Pending ▾');
+ await page.keyboard.press('Escape');await expect(trigger).toBeFocused();await trigger.press('Enter');await expect(group).toBeVisible();await page.locator('#adminSelectionPage h2').click();await expect(group).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});await trigger.click();await expect(group).toBeVisible();const bounds=await group.boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(390);await page.screenshot({path:'test-results/selection-status-checkbox-dropdown-mobile.png',fullPage:true});
 });
 
@@ -132,7 +113,7 @@ test('Selection Status dropdown supports checkboxes, keyboard and outside dismis
 test('Admin ranked table has a select-all checkbox only in the ranked Select heading',async({page,request})=>{
  await request.post('/__test/reset');await login(page,'admin@example.com');
  await page.route('**/api',async route=>{if(route.request().postDataJSON()?.action!=='getAdminRankings')return route.continue();return route.fulfill({json:{ok:true,result:{rows:[{id:'P1',name:'One',rank:1,downloadable:true},{id:'P2',name:'Two',rank:2,downloadable:true},{id:'P3',name:'Three',rank:3,downloadable:false}],unrankedRows:[],filterOptions:{}}}});});
- await page.locator('#rankingBtn').click();const table=page.getByRole('table',{name:'Rank monitoring',exact:true}),all=table.getByRole('checkbox',{name:'Select all reviews in this list',exact:true});await expect(all).not.toBeChecked();await all.check();for(const id of ['P1','P2'])await expect(table.getByRole('checkbox',{name:'Select review '+id,exact:true})).toBeChecked();await expect(table.getByRole('checkbox',{name:'Select review P3',exact:true})).toHaveCount(0);
+ await page.locator('#rankingBtn').click();for(const name of ['Overall Rating','Last Updated'])await expect(page.getByRole('columnheader',{name,exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'View Proposal',exact:true})).toHaveCount(0);const table=page.getByRole('table',{name:'Rank monitoring',exact:true}),all=table.getByRole('checkbox',{name:'Select all reviews in this list',exact:true});await expect(all).not.toBeChecked();await all.check();for(const id of ['P1','P2'])await expect(table.getByRole('checkbox',{name:'Select review '+id,exact:true})).toBeChecked();await expect(table.getByRole('checkbox',{name:'Select review P3',exact:true})).toHaveCount(0);
  await table.getByRole('checkbox',{name:'Select review P1',exact:true}).uncheck();await expect(all).not.toBeChecked();await all.check();await all.uncheck();for(const id of ['P1','P2'])await expect(table.getByRole('checkbox',{name:'Select review '+id,exact:true})).not.toBeChecked();
  await page.getByRole('button',{name:/^Unranked Proposals/}).click();await expect(all).toHaveCount(0);await expect(table.getByRole('columnheader',{name:'Select',exact:true})).toHaveCount(1);
 });

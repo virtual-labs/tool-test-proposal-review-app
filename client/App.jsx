@@ -6,7 +6,7 @@ import {rpc,initialAnswers} from './api.js';
 import {useResource} from './hooks.js';
 import {Login} from './components/Login.jsx';
 import {Help,UserGuide} from './components/Common.jsx';
-import {ReviewerDashboard,SelectionDashboard,Board,Monitor,Directory,AssistantWorkspace,AssistantInbox} from './components/Boards.jsx';
+import {AdminSelectionDashboard,ReviewerDashboard,SelectionDashboard,Board,Monitor,Directory,AssistantWorkspace,AssistantInbox} from './components/Boards.jsx';
 import {ReviewForm,ReviewView} from './components/Review.jsx';
 import {Ranking,RankMonitor} from './components/Ranking.jsx';
 
@@ -38,7 +38,7 @@ export function App(){
     catch(err){report(err);return null;}finally{setBusy(false);}
   },[report]);
   const user=app?.user,isMonitor=['Admin','PIC'].includes(user?.role),defaultView=isMonitor?'admin':'workspace';
-  const allowedViews=user?.role==='Admin'?['admin','reviewers','ranking','users','domainSummary','instituteSummary']:user?.role==='PIC'?['admin','ranking','summary']:user?.role==='Assistant Reviewer'?['workspace','summary']:['workspace','ranking','selection','domain','summary',...((app?.assistantReviews||[]).length?['assistant']:[])];
+  const allowedViews=user?.role==='Admin'?['admin','reviewers','ranking','selection','users','domainSummary','instituteSummary']:user?.role==='PIC'?['admin','ranking','summary']:user?.role==='Assistant Reviewer'?['workspace','summary']:['workspace','ranking','selection','domain','summary',...((app?.assistantReviews||[]).length?['assistant']:[])];
   const activeView=view||(allowedViews.includes(savedView)?savedView:defaultView);
   function canLeave(){return !dirty||window.confirm('You have unsaved changes. Discard them and continue?');}
   function discard(){setSelectionEdits({});setDirty(false);setRecovery(null);setRankRestore(null);}
@@ -86,8 +86,8 @@ export function App(){
     return false;
   }
   const actions={onOpen:openProposal,onView:openReview,onDownload:download,busy};
-  const nav=user?.role==='Admin'?[['admin','Review Dashboard'],['reviewers','Reviewer Dashboard'],['ranking','Rank Dashboard'],['users','User Dashboard'],['domainSummary','Domain Summary'],['instituteSummary','Institute Summary']]:user?.role==='PIC'?[['admin','PIC Dashboard'],['ranking','Rank Dashboard']]:user?.role==='Assistant Reviewer'?[['workspace','My Workspace']]:[['workspace','My Workspace'],['ranking','My Rank Dashboard'],['selection','My Selection Dashboard'],['domain','Domain Dashboard']];
-  return <ViewStateContext.Provider value={identity+':'+activeView}><main id="appMain" aria-busy={busy||loading||checking}><header className="card brand"><img src="/logo.png" alt="Virtual Labs logo" width="76" height="68"/><div className="brand-copy"><h1>Virtual Labs — Proposal Review Portal</h1><div className="muted">{session&&user?`${user.role} – ${user.name}${['Admin','PIC'].includes(user.role)?'':` | Domain: ${user.domain}`} | Institute: ${user.institute}`:'A shared workspace for lab proposal reviews'}</div></div><div className="brand-actions">{session&&user&&<button className="link compact" onClick={()=>setHelp('guide')}>{user.role==='Admin'?'Administrator':user.role} User Guide</button>}<button className="secondary compact" onClick={()=>setHelp('help')}>Help</button>{session&&<button id="logoutBtn" className="secondary compact" disabled={busy} onClick={logout}>Sign out</button>}</div></header>
+  const nav=user?.role==='Admin'?[['admin','Review Dashboard'],['ranking','Rank Dashboard'],['selection','Selection Dashboard'],['reviewers','Reviewer Dashboard'],['domainSummary','Domain Summary'],['instituteSummary','Institute Summary'],['users','User Dashboard']]:user?.role==='PIC'?[['admin','PIC Dashboard'],['ranking','Rank Dashboard']]:user?.role==='Assistant Reviewer'?[['workspace','My Workspace']]:[['workspace','My Workspace'],['ranking','My Rank Dashboard'],['selection','My Selection Dashboard'],['domain','Domain Dashboard']];
+  return <ViewStateContext.Provider value={identity+':'+activeView}><main className={user?.role==='Admin'?'admin-workspace':undefined} id="appMain" aria-busy={busy||loading||checking}><header className="card brand"><img src="/logo.png" alt="Virtual Labs logo" width="76" height="68"/><div className="brand-copy"><h1>Virtual Labs — Proposal Review Portal</h1><div className="muted">{session&&user?`${user.role} – ${user.name}${['Admin','PIC'].includes(user.role)?'':` | Domain: ${user.domain}`} | Institute: ${user.institute}`:'A shared workspace for lab proposal reviews'}</div></div><div className="brand-actions">{session&&user&&<button className="link compact" onClick={()=>setHelp('guide')}>{user.role==='Admin'?'Administrator':user.role} User Guide</button>}<button className="secondary compact" onClick={()=>setHelp('help')}>Help</button>{session&&<button id="logoutBtn" className="secondary compact" disabled={busy} onClick={logout}>Sign out</button>}</div></header>
     {help==='help'&&<Help onClose={()=>setHelp(false)}/>} {help==='guide'&&user&&<UserGuide user={user} onClose={()=>setHelp(false)}/>}{error&&<p id="error" className="message" role="alert">{error}</p>}{notice&&<p id="notice" className="message" role="status">{notice}</p>}{busy&&<p role="status" className="loading-indicator"><span className="loading-spinner" aria-hidden="true"/>Loading, please wait…</p>}
     {checking?<p role="status">Checking session…</p>:!session?<Login run={run} onSignedIn={signedIn} busy={busy}/>:loading||!user?<p role="status">Loading your workspace…</p>:<>
       {user.roles?.length>1&&<label className="role-picker">Active Role<select id="roleSelector" value={user.role} disabled={busy} onChange={e=>switchRole(e.target.value)}>{user.roles.map(role=><option key={role}>{role}</option>)}</select></label>}
@@ -97,6 +97,7 @@ export function App(){
       {activeView==='domain'&&user.role==='LDC'&&<section id="domainPage"><div className="dashboard-intro"><h2>{app.domain.name} Dashboard</h2><p className="muted">Select Reviewed Proposals to see completion information and ranks, or Ranked Proposals to see saved ranks. To assign or change your own ranks, open My Rank Dashboard.</p></div><Board board={app.domain} onShare={shareReviews} scope="domain" {...actions}/></section>}
       {activeView==='assistant'&&user.role==='LDC'&&<AssistantInbox rows={app.assistantReviews} {...actions}/>}
       {activeView==='selection'&&user.role==='LDC'&&<SelectionDashboard sharedRows={app.domain.shared} onShare={shareReviews} user={user} revision={revision} onError={report} selectionEditor={{edits:selectionEdits,onChange:changeSelection,onSubmit:submitSelections}} {...actions}/>}
+      {activeView==='selection'&&user.role==='Admin'&&<AdminSelectionDashboard revision={revision} onError={report} busy={busy}/>}
       {activeView==='reviewers'&&user.role==='Admin'&&<ReviewerDashboard revision={revision} onError={report} busy={busy}/>}
       {activeView==='summary'&&user.role==='PIC'&&<PicSummaryDashboard revision={revision} onError={report} busy={busy}/>}
       {activeView==='summary'&&user.role==='LDC'&&<LdcSummary user={user} revision={revision} onError={report} busy={busy}/>}

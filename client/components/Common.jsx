@@ -33,7 +33,7 @@ export function Table({columns,rows,label,getKey=row=>row.id||row.email||row.nam
 }
 export function Filters({values,onChange,options={},fields=['domain','institute','reviewer','status'],busy=false,embedded=false,help,count,id}){
   const names={domain:'Domain',institute:'Institute',reviewer:'Reviewer',status:'Status',role:'Role',set:'Set'};
-  return <div id={id} className={embedded?undefined:"card"}><div className="admin-filters">{fields.map(key=><label key={key}>{names[key]}<select aria-label={names[key]} value={values[key]||''} disabled={busy} onChange={e=>onChange({...values,[key]:e.target.value})}><option value="">All {key==='status'?'statuses':names[key].toLowerCase()+'s'}</option>{(key==='set'?SET_OPTIONS:(options[key==='status'?'statuses':key+'s']||[])).map(o=><option key={o.value??o} value={o.value??o}>{o.label??o}</option>)}</select></label>)}</div>{help&&<p className="muted small">{help}</p>}<button className="secondary compact" disabled={busy} onClick={()=>onChange({})}>Clear filters</button>{count&&<p className="muted small" role="status">{count}</p>}</div>;
+  return <div id={id} className={embedded?undefined:"card"}><div className="admin-filters">{fields.map(key=><label key={key}>{names[key]}<select aria-label={names[key]} value={values[key]||''} disabled={busy} onChange={e=>onChange({...values,[key]:e.target.value})}><option value="">All {key==='status'?'statuses':names[key].toLowerCase()+'s'}</option>{(key==='set'?SET_OPTIONS:(options[key==='status'?'statuses':key+'s']||[])).slice().sort((a,b)=>String(a.label??a).localeCompare(String(b.label??b),undefined,{sensitivity:'base'})).map(o=><option key={o.value??o} value={o.value??o}>{o.label??o}</option>)}</select></label>)}</div>{help&&<p className="muted small">{help}</p>}<button className="secondary compact" disabled={busy} onClick={()=>onChange({})}>Clear filters</button>{count&&<p className="muted small" role="status">{count}</p>}</div>;
 }
 export function SetFilter({value='',onChange,busy=false}){
   return <label className="compact-set-filter">Set<select aria-label="Set" value={value} disabled={busy} onChange={e=>onChange(e.target.value)}><option value="">All sets</option>{SET_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
@@ -49,7 +49,7 @@ export function DisplayDate({value}){
 
 export function SelectionStatusFilter({value='',onChange,busy=false}){
  const [open,setOpen]=useState(false),root=useRef(null),trigger=useRef(null),id=useId();
- const options=[['Yes','Selected'],['No','Not Selected'],['On Hold','On Hold'],['-','Pending']],selected=value?value.split('|'):[];
+ const options=[['Yes','Selected'],['No','Not Selected'],['On Hold','On Hold'],['-','Pending']].sort((a,b)=>a[1].localeCompare(b[1])),selected=value?value.split('|'):[];
  useEffect(()=>{
   if(!open)return;
   const outside=event=>{if(!root.current?.contains(event.target))setOpen(false);};
