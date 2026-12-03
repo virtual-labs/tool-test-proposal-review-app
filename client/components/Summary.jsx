@@ -32,14 +32,17 @@ export function Summary(props){
   return <section id="summaryPage"><div className="dashboard-intro"><h2>Summary Dashboard</h2><p className="muted">Portal-wide proposal totals by domain and institute. Each Proposal ID counts as one lab. Pending includes saved drafts.</p></div>{[['domains','Domain-wise Summary','Domain'],['institutes','Institute-wise Summary','Institute']].map(([key,title,label])=><SummaryTable key={key} tableKey={key} title={title} label={label} {...props}/>)}</section>;
 }
 
-export function AdminSummary({group,revision,onError,busy}){
-  const label=group==='domains'?'Domain':'Institute',title=label+' Summary';
-  const [filters,setFilters]=useViewState('admin-summary:'+group+':filters',{});
-  const {data,loading}=useResource('getSummaryData',[filters],revision,onError);
-  const rows=data?.[group]||[];
-  return <section className="admin-summary" id={group==='domains'?'domainSummaryPage':'instituteSummaryPage'}>
-    <div className="dashboard-intro summary-table-heading"><div><h2>{title}</h2><p className="muted">Portal-wide totals. Selected counts Yes, Not Selected counts No, and On Hold counts On Hold. Selection Pending counts proposals without a recorded Yes, No or On Hold decision.</p></div><SetFilter value={filters.set} onChange={set=>setFilters({set})} busy={busy||loading}/></div>
-    {loading?<p role="status">Loading summary…</p>:data&&['Proposals','Experiments'].map(unit=>{
+
+export function AdminSummary({group,...props}){
+ const title=(group==='domains'?'Domain':'Institute')+' Summary';
+ return <section className="admin-summary" id={group==='domains'?'domainSummaryPage':'instituteSummaryPage'}><div className="dashboard-intro"><h2>{title}</h2><p className="muted">Portal-wide totals. Selected counts Yes, Not Selected counts No, and On Hold counts On Hold. Selection Pending counts proposals without a recorded decision. Each table has an independent Set filter.</p></div>{['Proposals','Experiments'].map(unit=><AdminSummaryTable key={group+unit} group={group} unit={unit} {...props}/>)}</section>;
+}
+
+function AdminSummaryTable({group,unit,revision,onError,busy}){
+ const label=group==='domains'?'Domain':'Institute',title=label+' Summary';
+ const [filters,setFilters]=useViewState('admin-summary:'+group+':'+unit+':filters',{});
+ const {data,loading}=useResource('getSummaryData',[filters],revision,onError);
+ const rows=data?.[group]||[];
       const experiments=unit==='Experiments';
       const columns=[
         {key:experiments?'experiments':'labs',label:'Total '+unit,missing:'missingExperiments'},
@@ -48,7 +51,6 @@ export function AdminSummary({group,revision,onError,busy}){
         {key:experiments?'onHoldExperiments':'onHoldLabs',label:'On Hold',missing:'missingOnHoldExperiments'},
         {key:experiments?'selectionPendingExperiments':'selectionPendingLabs',label:'Selection Pending',missing:'missingSelectionPendingExperiments'}
       ].map((column,index)=>({...column,className:'summary-status summary-status--'+['submitted','selected','not-selected','on-hold','selection-pending'][index],render:row=><>{row[column.key]}{experiments&&row[column.missing]>0&&<span className="muted small"> (incomplete: {row[column.missing]} proposal(s) missing a valid count)</span>}</>}));
-      return <section className="card proposal-region" key={unit}><div className="proposal-sticky-tools"><h3>{unit}</h3></div><Table label={title+' — '+unit} rows={rows} columns={[{key:'name',label},...columns]} footer={<TotalRow rows={rows} columns={columns} labelColumns={1}/>}/></section>;
-    })}
-  </section>;
+
+ return <section className="card proposal-region"><div className="proposal-sticky-tools summary-table-heading"><h3>{unit}</h3><SetFilter value={filters.set} onChange={set=>setFilters({set})} busy={busy}/></div>{loading?<p role="status">Loading summary…</p>:data&&<Table label={title+' — '+unit} rows={rows} columns={[{key:'name',label},...columns]} footer={<TotalRow rows={rows} columns={columns} labelColumns={1}/>}/>}</section>;
 }

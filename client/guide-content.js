@@ -211,7 +211,7 @@ export const roleGuides={
       "points": [
         "Open Domain Summary or Institute Summary to compare portal-wide totals grouped by domain or institute.",
         "Each page has separate Proposals and Experiments tables showing Total, Selected, Not Selected and On Hold counts, followed by a Total row.",
-        "The Set filter applies to both tables on that page. Selected counts saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Selection Pending counts proposals without a recorded Yes, No or On Hold decision.",
+        "Each table has its own Set filter beside its heading. Changing one leaves the other table unchanged. Selected counts saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Selection Pending counts proposals without a recorded Yes, No or On Hold decision.",
         "Missing or invalid experiment counts are marked incomplete. These summaries do not grant access to private reviews."
       ]
     },

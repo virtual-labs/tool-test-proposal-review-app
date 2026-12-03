@@ -63,10 +63,12 @@ test('Admin has separate domain and institute summaries with proposal and experi
   await expect(proposals.locator('tbody tr')).toHaveCount(groups);
   await expect(proposals.locator('tfoot td')).toHaveText(['2','0','0','0','2']);
   await expect(experiments.locator('tfoot td')).toHaveText(['4 (incomplete: 1 proposal(s) missing a valid count)','0','0','0','4 (incomplete: 1 proposal(s) missing a valid count)']);
-  const filter=page.getByRole('combobox',{name:'Set',exact:true});await filter.selectOption('A');
-  await expect(proposals.locator('tfoot td')).toHaveText(['1','0','0','0','1']);await expect(experiments.locator('tfoot td')).toHaveText(['4','0','0','0','4']);
+  const proposalRegion=proposals.locator('xpath=ancestor::section[1]'),experimentRegion=experiments.locator('xpath=ancestor::section[1]');
+  const filter=proposalRegion.getByRole('combobox',{name:'Set',exact:true}),experimentFilter=experimentRegion.getByRole('combobox',{name:'Set',exact:true});await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveCount(2);await filter.selectOption('A');
+  await expect(proposals.locator('tfoot td')).toHaveText(['1','0','0','0','1']);await expect(experimentFilter).toHaveValue('');await expect(experiments).toContainText('incomplete: 1');
+  await experimentFilter.selectOption('B');await expect(experiments.locator('tfoot td').first()).toContainText('0');await expect(filter).toHaveValue('A');await expect(proposals.locator('tfoot td').first()).toHaveText('1');
   await filter.selectOption('B');await expect(proposals.locator('tfoot td')).toHaveText(['1','0','0','0','1']);await expect(experiments).toContainText('incomplete: 1');
-  await page.locator('#refreshBtn').click();await expect(filter).toHaveValue('');await expect(proposals.locator('tfoot td').first()).toHaveText('2');
+  await page.locator('#refreshBtn').click();await expect(filter).toHaveValue('');await expect(experimentFilter).toHaveValue('');await expect(proposals.locator('tfoot td').first()).toHaveText('2');
   await page.reload();await expect(proposals).toBeVisible();
   await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:'test-results/admin-'+label.toLowerCase()+'-summary-mobile.png',fullPage:true});await page.setViewportSize({width:1280,height:900});

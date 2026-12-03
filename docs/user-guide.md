@@ -237,7 +237,7 @@ In the in-app guide, use the × button at the top right or press Esc to close th
 
 - Open *Domain Summary* to group portal-wide counts by domain, or *Institute Summary* to group them by institute.
 - Each page has two tables: *Proposals* and *Experiments*. Both show Total, Selected, Not Selected and On Hold counts and a Total row.
-- Use *Set* to filter both tables on the current page.
+- Use the *Set* filter inside each table card to filter Proposals and Experiments independently.
 - Selected counts saved Yes choices, Not Selected counts saved No choices, and On Hold counts saved On Hold choices. Selection Pending counts proposals without a recorded Yes, No or On Hold decision. Missing experiment counts are marked incomplete.
 
 ### Downloading reviews

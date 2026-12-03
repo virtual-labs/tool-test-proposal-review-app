@@ -247,3 +247,6 @@ dialog textarea { min-height:180px; }
 .stat.selection-hold { background:#ffefc2; color:#000; }
 .stat.selection-rejected { background:#f7dfdf; color:#000; }
 .stat.selection-pending { background:#ede4fa; color:#000; }
+
+.admin-summary .summary-table-heading h3 { margin:0; }
+#adminSelectionPage .toolbar-set-filter { justify-content:flex-end; }
