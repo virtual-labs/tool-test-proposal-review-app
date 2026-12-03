@@ -242,3 +242,8 @@ dialog textarea { min-height:180px; }
 .admin-workspace .compact-set-filter { font-weight:700; }
 .admin-workspace .compact-set-filter select, .admin-workspace .selection-status-trigger, .admin-workspace .selection-status-options label, .admin-workspace option { font-weight:400; }
 @media(min-width:1100px){ main.admin-workspace { max-width:1440px; } .admin-workspace #appNav { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; } .admin-workspace #appNav button { width:100%; padding:8px 5px; white-space:nowrap; font-size:14px; } .admin-workspace #appNav #refreshBtn { grid-column:1/-1; justify-self:end; width:auto; } }
+
+.stat.selection-selected { background:#deeee2; color:#166534; }
+.stat.selection-hold { background:#ffefc2; color:#92400e; }
+.stat.selection-rejected { background:#f7dfdf; color:#991b1b; }
+.stat.selection-pending { background:#ede4fa; color:#5b21b6; }
