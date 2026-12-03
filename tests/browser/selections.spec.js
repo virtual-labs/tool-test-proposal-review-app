@@ -53,7 +53,7 @@ test('LDC submits Yes/No selections and the filtered Domain card reflects saved 
 
 test('Admin separates selection monitoring and keeps navigation on one desktop row',async({page,request})=>{
  await request.post('/__test/reset?picSummary=true');await login(page,'admin@example.com');
- await expect(page.getByRole('button',{name:/^Selected Proposals/})).toHaveCount(0);await expect(page.locator('button.selection-status-trigger')).toHaveCount(0);await expect(page.getByRole('columnheader',{name:'Selected',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/^Selected Proposals/})).toHaveCount(0);await expect(page.locator('button.selection-status-trigger')).toHaveCount(0);await expect(page.getByRole('columnheader',{name:'Selected',exact:true})).toHaveCount(0);await expect(page.getByRole('columnheader',{name:'Submitted on',exact:true})).toHaveCount(0);
  await page.setViewportSize({width:1440,height:900});const nav=await page.locator('#appNav button:not(#refreshBtn)').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));expect(nav).toHaveLength(7);expect(new Set(nav).size).toBe(1);
  await page.locator('#selectionBtn').click();const table=page.getByRole('table',{name:'Selection proposals',exact:true});await expect(page.locator('#adminSelectionPage .stat')).toHaveCount(4);await expect(table.locator('thead th')).toHaveText(['S.No.','Proposal ID ↑','Proposal Name ↕','Experiments ↕','Reviewer ↕','Institute ↕','Selection Status ↕','Remarks']);
  for(const [label,count] of [['Selected Proposals',3],['On Hold Proposals',1],['Not Selected Proposals',1],['Selection Pending Proposals',2]]){await page.getByRole('button',{name:new RegExp('^'+label)}).click();await expect(table.locator('tbody tr')).toHaveCount(count);}
