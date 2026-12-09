@@ -10,3 +10,4 @@ playwright-report/
 coverage/
 *-credentials.json
 service-account*.json
+/AI_PROJECT_HANDOFF.md
