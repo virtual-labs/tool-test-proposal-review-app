@@ -1,6 +1,6 @@
 // Applies the SQL files in db/migrations to the database, in name order, once each.
 // Usage: npm run db:migrate            apply any files not yet applied
-//        npm run db:migrate -- --status   list applied and pending files only
+//        npm run db:migrate:status       list applied and pending files only
 // Needs DATABASE_MIGRATION_URL (Supabase session pooler, port 5432) and
 // DATABASE_CA_CERT (path to Supabase's SSL certificate) in .env.local or .env.
 import { createHash } from 'node:crypto';
@@ -16,7 +16,29 @@ export function connectionConfig(url, caPath, ca) {
   const parsed = new URL(url);
   // SSL settings come only from the certificate below, never from the URL.
   for (const key of ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat']) parsed.searchParams.delete(key);
-  return { connectionString: parsed.toString(), ssl: { ca, rejectUnauthorized: true }, application_name: 'vlabs-db-migrate' };
+  return { connectionString: parsed.toString(), ssl: { ca, rejectUnauthorized: true }, application_name: 'vlabs-db-migrate',
+    connectionTimeoutMillis: 30000 };
+}
+
+// Network failures can arrive as a list of attempts with an empty message; show each one.
+export function describeError(error) {
+  const parts = [];
+  const add = item => {
+    const where = item?.address ? ` (${item.address}${item.port ? `:${item.port}` : ''})` : '';
+    const text = [item?.code, item?.message].filter(Boolean).join(' ');
+    if (text) parts.push(`${text}${where}`);
+  };
+  add(error);
+  (error?.errors || []).forEach(add);
+  if (error?.cause) add(error.cause);
+  const message = [...new Set(parts)].join('; ') || String(error) || 'Unknown error';
+  const hints = [];
+  if (/ETIMEDOUT|timeout/i.test(message)) hints.push('The database did not answer in time. Check the host and port (5432 for DATABASE_MIGRATION_URL) and that this network allows the connection.');
+  if (/ENOTFOUND|EAI_AGAIN/i.test(message)) hints.push('The host name in DATABASE_MIGRATION_URL could not be found. Copy it again from Supabase.');
+  if (/ECONNREFUSED/i.test(message)) hints.push('The connection was refused. Check the port in DATABASE_MIGRATION_URL.');
+  if (/password authentication failed|SASL/i.test(message)) hints.push('The database password in DATABASE_MIGRATION_URL is not accepted. Check it, and percent-encode special characters.');
+  if (/self[- ]signed|certificate|CERT_/i.test(message)) hints.push('The SSL certificate check failed. Check that DATABASE_CA_CERT points to the certificate downloaded from this Supabase project.');
+  return [message, ...hints].join('\n');
 }
 
 export async function pendingMigrations(client) {
@@ -64,6 +86,7 @@ async function main() {
   const caPath = process.env.DATABASE_CA_CERT;
   const ca = caPath ? await readFile(caPath, 'utf8') : undefined;
   const client = new pg.Client(connectionConfig(process.env.DATABASE_MIGRATION_URL, caPath, ca));
+  console.log('Connecting to the database…');
   await client.connect();
   try {
     if (process.argv.includes('--status')) {
@@ -79,5 +102,5 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+  main().catch(error => { console.error(`ERROR  ${describeError(error)}`); process.exitCode = 1; });
 }

@@ -8,6 +8,7 @@ export const READ_ACTIONS=new Set(['getSummaryData','getInitialData','getProposa
 export class Portal {
   constructor(settings,sheets,coordination,auth,mailer=sendEmail){Object.assign(this,{settings,sheets,coordination,auth,mailer});}
   async registeredUser(email) {
+    if(this.sheets.registeredUser)return this.sheets.registeredUser(email);
     const db=await this.sheets.snapshot(this.settings.spreadsheetId,['Users']);
     const [headers,...rows]=db.getSheetByName('Users').getDataRange().getValues();
     for(const key of ['Email','Name','Status','Role'])if(!headers.includes(key))throw new Error(`Missing Users heading: ${key}`);
@@ -23,8 +24,9 @@ export class Portal {
   async execute(action,args,session) {
     if(!READ_ACTIONS.has(action)&&!WRITE_ACTIONS.has(action))throw new PortalError('Invalid portal action.');
     if(args.length>2 || (args[1]!=null && (typeof args[1]!=='object'||Array.isArray(args[1]))) && WRITE_ACTIONS.has(action))throw new PortalError('Invalid action arguments.');
+    if(this.sheets.readOnly && WRITE_ACTIONS.has(action))throw new PortalError('Saving is not switched on yet while the portal reads from the database.',503);
     const execute=async lease=>{
-      const db=await this.sheets.snapshot(this.settings.spreadsheetId,DATA_SHEETS);
+      const db=await this.sheets.snapshot(this.settings.spreadsheetId,DATA_SHEETS,session);
       const emails=[];
       const domain=createDomain(db,session,{assertWritable:()=>{if(!lease)throw new Error('Unexpected write during read');lease.assert();},onEmail:message=>emails.push(message)});
       domain.currentUser();

@@ -7,15 +7,19 @@
     "node": ">=22 <25"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=.env.local src/server.js --dev",
-    "start": "node --env-file-if-exists=.env.local src/server.js",
+    "dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.local src/server.js --dev",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local src/server.js",
     "build": "node scripts/build.js",
     "lint": "eslint .",
     "test": "node --test tests/*.test.js",
     "test:ui": "npm run build && playwright test",
-    "sheets:check": "node --env-file-if-exists=.env.local scripts/check-sheets.js",
+    "sheets:check": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-sheets.js",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-migrate.js",
-    "db:import": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-import.js"
+    "db:migrate:status": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-migrate.js --status",
+    "db:import": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-import.js",
+    "db:import:commit": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-import.js --commit",
+    "db:import:replace": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-import.js --commit --replace",
+    "db:compare": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-compare.js"
   },
   "dependencies": {
     "google-auth-library": "^11.3.1",

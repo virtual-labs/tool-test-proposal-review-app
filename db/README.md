@@ -11,6 +11,7 @@ in `app.schema_migrations`. Never edit a file that has been applied: add a new n
 | `0003_review.sql` | Assignments, review criteria, drafts, final reviews and ratings, rankings, selections, sharing |
 | `0004_audit.sql` | Append-only change log and its triggers |
 | `0005_access.sql` | Helper functions, privileges and row-level security for `portal_app` |
+| `0006_list_order.sql` | Keeps users, proposals and reviews in the order the sheet listed them |
 
 ## One-time setup on your PC
 
@@ -33,7 +34,7 @@ in `app.schema_migrations`. Never edit a file that has been applied: add a new n
 4. Check the connection. This changes nothing and should list five pending files:
 
    ```
-   npm run db:migrate -- --status
+   npm run db:migrate:status
    ```
 
 5. Apply the migrations:
@@ -57,11 +58,34 @@ in `app.schema_migrations`. Never edit a file that has been applied: add a new n
 
    Five rows mean the schema is in place.
 
-## Later: the app's connection
+## The app's connection
 
-When the backend switches to the database, `DATABASE_URL` is the **Transaction pooler** string
-(port 6543) with the user changed from `postgres.<project-ref>` to `portal_app.<project-ref>`
-and the `portal_app` password. It is not needed yet.
+`DATABASE_URL` is the **Transaction pooler** string (port 6543) with the user changed from
+`postgres.<project-ref>` to `portal_app.<project-ref>` and the `portal_app` password. The app
+connects as `portal_app` only, so the access rules in `0005_access.sql` apply to every request.
+
+`DATA_SOURCE` chooses where the portal reads from: `sheets` (the default, and what the live
+portal uses) or `postgres`. With `postgres`, every screen reads from the database, and saving
+is refused with a message until the save actions are moved over.
+
+## Checking that the database shows what the sheet shows
+
+```
+npm run db:compare
+```
+
+Signs in, in memory, as every active user in every role they hold, opens every read screen
+(plus proposal and review pages for a sample of proposals) once from the Google Sheet and once
+from the database, and lists any difference. It writes nothing. It needs the Google settings,
+`DATABASE_URL` and `DATABASE_CA_CERT`.
+
+Differences that are expected, because the database stores real dates where the sheet has text:
+
+- Reviews whose Submission Date/Time is typed text (for example `13/11/2026 22:38:59`) show as
+  that text in the portal today and are listed last; the database shows them as dates, in time order.
+- An LDC's "rankings last updated" time can show as raw text today; the database shows a formatted time.
+
+Email addresses are compared in lower case, and revision tokens are not compared.
 
 ## Tests
 
@@ -76,10 +100,13 @@ sheet with the app's own Google service account (read-only), so `GOOGLE_CLIENT_E
 `GOOGLE_PRIVATE_KEY` and `GOOGLE_SPREADSHEET_ID` must be in `.env`, as they already are for the app.
 
 ```
-npm run db:import                          # dry run: loads, checks, then undoes everything
-npm run db:import -- --commit              # saves, only if every check passes
-npm run db:import -- --commit --replace    # empties the imported tables first (final import at the switch)
+npm run db:import            # dry run: loads, checks, then undoes everything
+npm run db:import:commit     # saves, only if every check passes
+npm run db:import:replace    # empties the imported tables first, then saves (re-import, final import at the switch)
 ```
+
+Use these named scripts rather than `npm run db:import -- --commit`: PowerShell drops the `--`,
+and npm then reads `--commit` as one of its own options.
 
 What it does:
 

@@ -1,8 +1,8 @@
 // Copies the Google Sheets workbook into the PostgreSQL database.
 //
 //   npm run db:import                      dry run: loads everything, runs the checks, then undoes it
-//   npm run db:import -- --commit          loads and saves, only if every check passes
-//   npm run db:import -- --commit --replace   empties the imported tables first (for the final import at the switch)
+//   npm run db:import:commit         loads and saves, only if every check passes
+//   npm run db:import:replace        empties the imported tables first, then loads and saves
 //
 // Reads the workbook with the app's Google service account (read-only) and writes with
 // DATABASE_MIGRATION_URL and DATABASE_CA_CERT, all from .env.local or .env.
@@ -12,7 +12,7 @@ import { GoogleAuth } from 'google-auth-library';
 import pg from 'pg';
 import { Sheets } from '../src/sheets.js';
 import { SOURCE_TABS, DATA_TABLES, buildImport, loadImport, checkImport } from '../src/db/import-workbook.js';
-import { connectionConfig } from './db-migrate.js';
+import { connectionConfig, describeError } from './db-migrate.js';
 
 export async function runImport(client, built, { commit = false, replace = false, log = console.log } = {}) {
   await client.query('begin');
@@ -20,7 +20,7 @@ export async function runImport(client, built, { commit = false, replace = false
     await client.query("select set_config('app.request_id', $1, true)", [`import-${new Date().toISOString()}`]);
     const existing = (await client.query('select (select count(*) from core.users) + (select count(*) from core.proposals) as n')).rows[0].n;
     if (Number(existing) > 0) {
-      if (!replace) throw new Error('The database already holds data. Add --replace to empty the imported tables and import again.');
+      if (!replace) throw new Error('The database already holds data. Run npm run db:import:replace to empty the imported tables and import again.');
       const appWrites = (await client.query('select count(*)::int as n from audit.audit_log where actor_user_id is not null')).rows[0].n;
       if (appWrites > 0) throw new Error(`The portal has already saved ${appWrites} change(s) to this database. --replace is refused so live data is not lost.`);
       await client.query(`truncate ${DATA_TABLES.join(', ')}, audit.audit_log restart identity`);
@@ -36,7 +36,7 @@ export async function runImport(client, built, { commit = false, replace = false
     if (failed) throw new Error(`${failed} check(s) failed. Nothing was saved.`);
     if (!commit) {
       await client.query('rollback');
-      log('Dry run: every check passed and nothing was saved. Run again with --commit to save.');
+      log('Dry run: every check passed and nothing was saved. Run npm run db:import:commit to save.');
       return { saved: false, checks };
     }
     await client.query('commit');
@@ -85,7 +85,9 @@ async function main() {
   const caPath = env.DATABASE_CA_CERT;
   const ca = caPath ? await readFile(caPath, 'utf8') : undefined;
   const client = new pg.Client(connectionConfig(env.DATABASE_MIGRATION_URL, caPath, ca));
+  console.log('Connecting to the database…');
   await client.connect();
+  console.log('Connected. Loading and checking (this takes a few seconds)…');
   try {
     await runImport(client, built, { commit, replace });
   } finally {
@@ -94,5 +96,5 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+  main().catch(error => { console.error(`ERROR  ${describeError(error)}`); process.exitCode = 1; });
 }

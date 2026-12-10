@@ -273,7 +273,7 @@ export function buildImport(snapshot, { timeZone = 'Asia/Kolkata', newId = rando
 
   // Proposals and reviewer assignments.
   const proposals = [], assignments = [];
-  const proposalById = new Map();
+  const proposalById = new Map(), proposalRows = new Map();
   for (const row of tabs.Proposals.records) {
     const where = `Proposals row ${row._row}`;
     const id = text(row['Proposal ID']);
@@ -293,6 +293,7 @@ export function buildImport(snapshot, { timeZone = 'Asia/Kolkata', newId = rando
     if (text(row['Proposal Link']) && !proposal.proposal_link) warnings.push({ kind: 'Proposal Link is not a web address (not imported)', proposalId: id, items: [text(row['Proposal Link'])] });
     proposals.push(proposal);
     proposalById.set(id, proposal);
+    proposalRows.set(id, row);
     [['Assigned LDC', 'ldc'], ['Second LDC Reviewer', 'second_ldc'], ['Assistant Reviewer', 'assistant']].forEach(([heading, role]) => {
       const user = userByName(row[heading], `${where} ${heading}`);
       if (user) assignments.push({ proposal_id: id, user_id: user.user_id, assignment_role: role });
@@ -316,6 +317,11 @@ export function buildImport(snapshot, { timeZone = 'Asia/Kolkata', newId = rando
     if (!proposal) { problems.push(`${where}: unknown proposal "${text(row['Proposal ID'])}"`); continue; }
     if (reviewedProposals.has(proposal.proposal_id)) { problems.push(`${where}: second final review for ${proposal.proposal_id}`); continue; }
     reviewedProposals.add(proposal.proposal_id);
+    const sourceRow = proposalRows.get(proposal.proposal_id);
+    const differs = [['Domain', 'Domain'], ['Institute Name', 'Institute Name'], ['Proposal Name', 'Lab/Proposal Name'], ['LDC', 'Assigned LDC']]
+      .filter(([own, theirs]) => text(row[own]) && key(row[own]) !== key(sourceRow[theirs]))
+      .map(([own, theirs]) => `${own} "${text(row[own])}" (Proposals: "${text(sourceRow[theirs])}")`);
+    if (differs.length) warnings.push({ kind: 'Completed Reviews row disagrees with Proposals; the Proposals value is used', proposalId: proposal.proposal_id, items: differs });
     const submitted = parseTime(row['Submission Date/Time'], timeZone);
     if (!submitted) problems.push(`${where}: unreadable Submission Date/Time "${text(row['Submission Date/Time'])}"`);
     const role = roleCode(row.Role);
@@ -406,6 +412,8 @@ export const DATA_TABLES = ['review.review_shares', 'review.selections', 'review
   'review.reviews', 'review.assignments', 'core.experiments', 'core.proposal_people', 'core.proposals', 'core.user_roles',
   'core.users', 'core.domains', 'core.institutes'];
 
+const numbered = rows => rows.map((row, index) => ({ n: index + 1, ...row }));
+
 async function insertJson(client, sql, rows) {
   if (rows.length) await client.query(sql, [JSON.stringify(rows)]);
 }
@@ -415,18 +423,21 @@ export async function loadImport(client, data) {
   await insertJson(client, `insert into core.institutes (code, full_name)
     select code, full_name from jsonb_to_recordset($1::jsonb) as x(code text, full_name text)`, data.institutes);
   await insertJson(client, `insert into core.domains (name) select name from jsonb_to_recordset($1::jsonb) as x(name text)`, data.domains);
+  // Users, proposals and reviews are inserted in sheet order, which sets their list_order.
   await insertJson(client, `insert into core.users (user_id, email, full_name, institute_id, domain_id, status)
     select x.user_id, x.email, x.full_name, i.institute_id, d.domain_id, x.status
-      from jsonb_to_recordset($1::jsonb) as x(user_id uuid, email text, full_name text, institute_code text, domain_name text, status text)
-      left join core.institutes i on i.code = x.institute_code left join core.domains d on d.name = x.domain_name`, data.users);
+      from jsonb_to_recordset($1::jsonb) as x(n integer, user_id uuid, email text, full_name text, institute_code text, domain_name text, status text)
+      left join core.institutes i on i.code = x.institute_code left join core.domains d on d.name = x.domain_name
+     order by x.n`, numbered(data.users));
   await insertJson(client, `insert into core.user_roles (user_id, role_code, module_code, is_primary, institute_id, domain_id)
     select x.user_id, x.role_code, x.module_code, x.is_primary, i.institute_id, d.domain_id
       from jsonb_to_recordset($1::jsonb) as x(user_id uuid, role_code text, module_code text, is_primary boolean, institute_code text, domain_name text)
       left join core.institutes i on i.code = x.institute_code left join core.domains d on d.name = x.domain_name`, data.userRoles);
   await insertJson(client, `insert into core.proposals (proposal_id, institute_id, domain_id, lab_name, declared_experiment_count, proposal_link, existing_lab_link_1, existing_lab_link_2)
     select x.proposal_id, i.institute_id, d.domain_id, x.lab_name, x.declared_experiment_count, x.proposal_link, x.existing_lab_link_1, x.existing_lab_link_2
-      from jsonb_to_recordset($1::jsonb) as x(proposal_id text, institute_code text, domain_name text, lab_name text, declared_experiment_count integer, proposal_link text, existing_lab_link_1 text, existing_lab_link_2 text)
-      join core.institutes i on i.code = x.institute_code join core.domains d on d.name = x.domain_name`, data.proposals);
+      from jsonb_to_recordset($1::jsonb) as x(n integer, proposal_id text, institute_code text, domain_name text, lab_name text, declared_experiment_count integer, proposal_link text, existing_lab_link_1 text, existing_lab_link_2 text)
+      join core.institutes i on i.code = x.institute_code join core.domains d on d.name = x.domain_name
+     order by x.n`, numbered(data.proposals));
   await insertJson(client, `insert into core.proposal_people (proposal_id, full_name, email, phone, display_order)
     select proposal_id, full_name, email, phone, display_order
       from jsonb_to_recordset($1::jsonb) as x(proposal_id text, full_name text, email text, phone text, display_order smallint)`, data.people);
@@ -439,7 +450,8 @@ export async function loadImport(client, data) {
     select proposal_id, user_id, assignment_role from jsonb_to_recordset($1::jsonb) as x(proposal_id text, user_id uuid, assignment_role text)`, data.assignments);
   await insertJson(client, `insert into review.reviews (review_id, proposal_id, reviewer_user_id, reviewer_role, submitted_at, comments)
     select review_id, proposal_id, reviewer_user_id, reviewer_role, submitted_at, comments
-      from jsonb_to_recordset($1::jsonb) as x(review_id uuid, proposal_id text, reviewer_user_id uuid, reviewer_role text, submitted_at timestamptz, comments text)`, data.reviews);
+      from jsonb_to_recordset($1::jsonb) as x(n integer, review_id uuid, proposal_id text, reviewer_user_id uuid, reviewer_role text, submitted_at timestamptz, comments text)
+     order by x.n`, numbered(data.reviews));
   await insertJson(client, `insert into review.review_ratings (review_id, criterion_code, score)
     select review_id, criterion_code, score from jsonb_to_recordset($1::jsonb) as x(review_id uuid, criterion_code text, score smallint)`, data.ratings);
   await insertJson(client, `insert into review.rankings (review_id, reviewer_user_id, domain_id, set_code, rank, justification, order_mode, ranked_at)
@@ -506,5 +518,10 @@ export async function checkImport(client, data) {
     if (JSON.stringify(want) !== JSON.stringify(actual)) mismatched.push(expected.proposal_id);
   }
   check(`Field-by-field match for ${sample.length} sampled proposals`, [], mismatched);
+  const order = async sql => (await client.query(sql)).rows.map(row => row.k);
+  check('Users, proposals and reviews keep sheet order',
+    [data.users.map(u => u.email), data.proposals.map(p => p.proposal_id), data.reviews.map(r => r.review_id)],
+    [await order('select email as k from core.users order by list_order'), await order('select proposal_id as k from core.proposals order by list_order'),
+      await order('select review_id::text as k from review.reviews order by list_order')]);
   return checks;
 }
