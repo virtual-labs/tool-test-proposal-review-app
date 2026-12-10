@@ -1,4 +1,4 @@
-import { randomBytes, createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { PortalError } from './errors.js';
 
 export class Coordination {
@@ -28,16 +28,5 @@ redis.call('DEL',KEYS[1]);return raw`,2,key,latestKey,digest,now,challengeId);
     const key = `limit:${createHash('sha256').update(scope).digest('hex')}`;
     const count = await this.command('EVAL', "local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n",1,key,seconds);
     if (count > maximum) throw new PortalError('Too many attempts. Please try again later.',429);
-  }
-  async withLock(scope, callback) {
-    const key = `lock:${scope}`, owner = randomBytes(24).toString('hex');
-    // Covers the function budget and Sheets' 180s processing timeout. Preserve
-    // the lease after ambiguous network failures to prevent overlapping retries.
-    if (await this.command('SET',key,owner,'NX','PX',240000) !== 'OK') throw new PortalError('Another update is in progress. Please try again shortly.',409);
-    const deadline = Date.now()+45000;
-    const lease = {assert(){ if(Date.now()>=deadline) throw new PortalError('Update took too long. Refresh before trying again.',503); },
-      verify:async()=>{lease.assert();if(await this.command('GET',key)!==owner)throw new PortalError('Write lock was lost. Refresh before retrying.',503);}};
-    try { return await callback(lease); }
-    finally { if(!lease.uncertain)await this.command('EVAL',"if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",1,key,owner); }
   }
 }

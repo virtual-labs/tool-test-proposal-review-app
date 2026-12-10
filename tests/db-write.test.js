@@ -9,7 +9,8 @@ import { compareReads, sameResult } from '../scripts/db-compare.js';
 import { buildImport } from '../src/db/import-workbook.js';
 import { PostgresData, TAB_HEADERS } from '../src/postgres.js';
 import { DATA_SHEETS, Portal } from '../src/service.js';
-import { MemorySheets, MemoryCoordination, settings, payload } from './fixtures.js';
+import { settings, payload } from './fixtures.js';
+import { SheetSnapshot } from '../src/sheets.js';
 import { database, portalPool } from './db-fixtures.js';
 
 const CSE = 'Computer Science & Engineering';
@@ -46,16 +47,31 @@ function tabs() {
   };
 }
 
+// The portal as it ran on the Google Sheet: the same rules, saving straight into the tabs.
+// Saved values are kept as the sheet showed them: dates as ISO text, text without the
+// apostrophe that stops a spreadsheet from running it as a formula.
+class SheetTwin {
+  constructor(tables) { this.tables = structuredClone(tables); }
+  snapshot(names) { return new SheetSnapshot(payload(Object.fromEntries(names.map(name => [name, this.tables[name]])))); }
+  async withSnapshot(_session, names, write, fn) {
+    const db = this.snapshot(names), result = await fn(db);
+    if (write) for (const name of names) {
+      this.tables[name] = db.getSheetByName(name).values.map(row => Array.from(row || [], value =>
+        value instanceof Date ? value.toISOString() : typeof value === 'string' ? value.replace(/^'(?=\s*[=+@-])/, '') : value ?? ''));
+    }
+    return result;
+  }
+}
+
 async function twins() {
   const start = tabs();
-  const sheets = new MemorySheets();
-  sheets.data = payload(Object.fromEntries(DATA_SHEETS.map(name => [name, start[name]])));
+  const sheets = new SheetTwin(start);
   const { db, client } = await database();
   const built = buildImport({ getSheetByName: name => start[name] ? { values: start[name], cells: [] } : null });
   assert.deepEqual(built.problems, []);
   await runImport(client, built, { commit: true, log: () => {} });
   const data = new PostgresData({}, portalPool(db));
-  const portal = source => new Portal(settings, source, new MemoryCoordination(), null, async () => {});
+  const portal = source => new Portal(settings, source, null, async () => {});
   return { db, sheets, data, sheetPortal: portal(sheets), databasePortal: portal(data) };
 }
 
@@ -70,7 +86,7 @@ async function both(t, action, data, session) {
   const [sheet, db] = [await outcome(t.sheetPortal, 'sheet'), await outcome(t.databasePortal, 'db')];
   if (process.env.SHOW_STEPS) console.log(action, session.email, JSON.stringify(sheet).slice(0, 160));
   assert.deepEqual(sameResult(sheet, db, IGNORE), [], `${action} answered differently`);
-  const report = await compareReads(await t.sheets.snapshot('data', DATA_SHEETS), session => t.data.snapshot('x', DATA_SHEETS, session), { sampleSize: 10, ignore: IGNORE });
+  const report = await compareReads(t.sheets.snapshot(DATA_SHEETS), session => t.data.snapshot(DATA_SHEETS, session), { sampleSize: 10, ignore: IGNORE });
   assert.deepEqual(report.mismatches, [], `screens differ after ${action}`);
   return { sheet: sheet.ok, db: db.ok, error: sheet.error };
 }

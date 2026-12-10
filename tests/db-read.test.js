@@ -25,7 +25,7 @@ const records = (snapshot, name) => {
 
 test('the database hands domain.js the same tabs and columns as the Google Sheet', async () => {
   const data = await loaded();
-  const snapshot = await data.snapshot('x', DATA_SHEETS, LDC);
+  const snapshot = await data.snapshot(DATA_SHEETS, LDC);
   for (const name of DATA_SHEETS) assert.deepEqual(snapshot.getSheetByName(name).getDataRange().getValues()[0], TAB_HEADERS[name]);
   const [ldc, admin] = records(snapshot, 'Users');
   assert.deepEqual([ldc.Email, ldc.Role, ldc['Secondary Role'], ldc.Status, ldc.Domain], ['ldc@example.com', 'LDC', 'PIC', 'Active', 'Computer Science & Engineering']);
@@ -52,7 +52,7 @@ test('lists keep sheet order, and review rows use the proposal\'s domain', async
   const { db, client } = await database();
   const built = buildImport({ getSheetByName: name => tabs[name] ? { values: tabs[name], cells: [] } : null });
   await runImport(client, built, { commit: true, log: () => {} });
-  const snapshot = await new PostgresData({}, portalPool(db)).snapshot('x', DATA_SHEETS, LDC);
+  const snapshot = await new PostgresData({}, portalPool(db)).snapshot(DATA_SHEETS, LDC);
   assert.deepEqual(records(snapshot, 'Proposals').map(p => p['Proposal ID']), ['A_CSE02', 'A_CSE01']);
   assert.deepEqual(records(snapshot, 'Completed Reviews').map(r => r['Proposal ID']), ['A_CSE02', 'A_CSE01']);
 });
@@ -69,7 +69,7 @@ test('a review row whose domain disagrees with its proposal is reported at impor
 test('the database shows nothing without a valid sign-in, and sign-in uses the primary role', async () => {
   const data = await loaded();
   for (const session of [null, { email: 'ldc@example.com', activeRole: 'Admin' }, { email: 'nobody@example.com', activeRole: 'LDC' }]) {
-    const snapshot = await data.snapshot('x', ['Users', 'Completed Reviews'], session);
+    const snapshot = await data.snapshot(['Users', 'Completed Reviews'], session);
     assert.equal(snapshot.getSheetByName('Users').getLastRow(), 1);
     assert.equal(snapshot.getSheetByName('Completed Reviews').getLastRow(), 1);
   }
@@ -78,31 +78,28 @@ test('the database shows nothing without a valid sign-in, and sign-in uses the p
   assert.equal(await data.registeredUser('nobody@example.com'), null);
 });
 
-test('a save goes through the database inside the portal lock, and reads stay read-only', async () => {
+test('a save goes through the database, and a read can never write', async () => {
   const data = await loaded();
-  let locked = 0;
-  const lock = { withLock: async (_key, callback) => { locked++; return callback({ assert() {}, async verify() {} }); } };
-  const portal = new Portal({ spreadsheetId: 'x' }, data, lock, null);
+  const portal = new Portal({}, data, null);
   const saved = await portal.execute('saveDraft', ['cookie', { proposalId: 'A_CSE02', draftVersion: '' }], LDC);
   assert.equal(saved.success, true);
-  assert.equal(locked, 1);
-  const drafts = records(await data.snapshot('x', ['Draft Reviews'], LDC), 'Draft Reviews');
+  const drafts = records(await data.snapshot(['Draft Reviews'], LDC), 'Draft Reviews');
   assert.deepEqual(drafts.map(d => [d['Proposal ID'], d.Status, d.Revision]), [['A_CSE02', 'Draft', saved.version]]);
   const result = await portal.execute('getRankingData', ['cookie'], LDC);
   assert.ok(Array.isArray(result.proposals));
-  assert.equal(locked, 1);
+  // A read that changes its copy writes nothing back, and runs in a read-only transaction.
+  await data.withSnapshot(LDC, ['Draft Reviews'], false, snapshot => snapshot.getSheetByName('Draft Reviews').getRange(2, 7).setValue('Closed'));
+  assert.equal(records(await data.snapshot(['Draft Reviews'], LDC), 'Draft Reviews')[0].Status, 'Draft');
+  await assert.rejects(data.transaction(LDC, client => client.query(`update review.drafts set status = 'closed'`)), /read-only/);
 });
 
-test('DATA_SOURCE settings and the database connection settings', () => {
+test('the database connection settings', () => {
   const base = { APP_ORIGIN: 'http://localhost:3000', REDIS_REST_URL: 'https://redis.example.com', REDIS_REST_TOKEN: 't',
     OTP_SECRET: 'o'.repeat(32), MAIL_RELAY_URL: 'https://script.google.com/macros/s/abc/exec', MAIL_RELAY_SECRET: 'm'.repeat(32) };
-  assert.throws(() => config({ ...base, DATA_SOURCE: 'excel' }), /DATA_SOURCE/);
-  assert.throws(() => config({ ...base }), /GOOGLE_CLIENT_EMAIL/);
-  assert.throws(() => config({ ...base, DATA_SOURCE: 'postgres' }), /DATABASE_URL/);
-  const settings = config({ ...base, DATA_SOURCE: 'Postgres', DATABASE_URL: 'postgresql://u:p@db.example.com:6543/postgres?sslmode=require', DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----\\nabc' });
-  assert.equal(settings.dataSource, 'postgres');
+  assert.throws(() => config({ ...base }), /DATABASE_URL/);
+  const settings = config({ ...base, DATABASE_URL: 'postgresql://portal_app.ref:p@db.example.com:6543/postgres?sslmode=require', DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----\\nabc' });
   const pool = poolConfig(settings);
-  assert.equal(pool.connectionString, 'postgresql://u:p@db.example.com:6543/postgres');
+  assert.equal(pool.connectionString, 'postgresql://portal_app.ref:p@db.example.com:6543/postgres');
   assert.equal(pool.ssl.ca, '-----BEGIN CERTIFICATE-----\nabc');
   assert.equal(pool.ssl.rejectUnauthorized, true);
 });

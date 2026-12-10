@@ -10,7 +10,7 @@ export function normalizedEmail(value) {
   return value.trim().toLowerCase();
 }
 export class Auth {
-  constructor(settings,_sheets,coordination,mailer=sendEmail){Object.assign(this,{settings,coordination,mailer});}
+  constructor(settings,coordination,mailer=sendEmail){Object.assign(this,{settings,coordination,mailer});}
   digest(email,challenge,code){return createHmac('sha256',this.settings.otpSecret).update(`${email}:${challenge}:${code}`).digest('hex');}
   async issue(email,activeRole,expiresAt=Date.now()+this.settings.sessionSeconds*1000) {
     const token=randomBytes(32).toString('base64url'),session={email,activeRole,expiresAt};

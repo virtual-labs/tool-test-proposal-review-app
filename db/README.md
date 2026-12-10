@@ -64,23 +64,19 @@ in `app.schema_migrations`. Never edit a file that has been applied: add a new n
 `postgres.<project-ref>` to `portal_app.<project-ref>` and the `portal_app` password. The app
 connects as `portal_app` only, so the access rules in `0005_access.sql` apply to every request.
 
-`DATA_SOURCE` chooses where the portal keeps its data: `sheets` (the default, and what the live
-portal uses) or `postgres`.
+Each request runs in one database transaction that carries the user's identity: the portal reads
+the data, applies the review rules (they live in `src/domain.js`), and writes back only the rows the
+action changed. Saves wait for each other. If anything fails, nothing is saved and the user is asked
+to refresh and check. Every change is recorded in `audit.audit_log` with the user who made it.
 
-With `postgres`, each request runs in one database transaction that carries the user's identity:
-the portal reads the data, applies the same rules as before (they live in `src/domain.js`, unchanged),
-and writes back only the rows the action changed. Saves wait for each other, as they did with the
-sheet. If anything fails, nothing is saved and the user is asked to refresh and check. Every change
-is recorded in `audit.audit_log` with the user who made it.
+A proposal's Status, Reviewer, Reviewer Email and Review Date are worked out from the final reviews,
+so they can never disagree with them.
 
-Columns the sheet kept by hand (a proposal's Status, Reviewer, Reviewer Email and Review Date) are
-worked out from the final reviews instead, so they can no longer disagree.
+Running the portal locally (`npm run dev`) works on the Supabase database for real. Once anything has
+been saved, `npm run db:import:replace` refuses to run, so that a re-import can never wipe real work.
+Browsing is safe; save only when that data is meant to stay.
 
-Pointing a local copy at the database (`DATA_SOURCE=postgres` in `.env`) changes the database for
-real. Once anything has been saved that way, `npm run db:import:replace` refuses to run, so that a
-re-import can never wipe real work. Browsing is safe; save only when that data is meant to stay.
-
-## Checking that the database shows what the sheet shows
+## Checking that the database shows what the sheet shows (switch-over only)
 
 ```
 npm run db:compare
@@ -101,9 +97,11 @@ Email addresses are compared in lower case, and revision tokens are not compared
 
 ## Tests
 
-`npm test` includes `tests/db-schema.test.js`, which applies the migrations to PGlite (PostgreSQL
-running inside the test process) and checks the access rules. It needs no installation and never
-touches Supabase.
+Every test runs against PGlite (PostgreSQL running inside the test process) with all migrations and
+access rules, connecting as `portal_app`; `tests/test-database.js` builds it from small sheet-shaped
+tables. `tests/db-schema.test.js` checks the access rules directly, and `tests/db-write.test.js` runs a
+full review cycle and checks each save against how the sheet version behaved. Nothing needs
+installing, and no test touches Supabase.
 
 ## Importing the workbook
 

@@ -13,10 +13,6 @@ const REVIEW_QUESTIONS = [["clarity", "Clarity of the Proposal", "How clearly is
 const REVIEW_V2_HEADERS = REVIEW_QUESTIONS.map(q=>q[1]+' (1–6)').concat(['Reviewer Comments / Suggestions','Form Version','Rating Maximum']);
 const REVIEW_CORE_HEADERS = ['Review ID', 'Proposal ID', 'Proposal Name', 'Domain',
   'Reviewer', 'Reviewer Email', 'LDC', 'Submission Date/Time'];
-// Optional historical answers: never require or recreate these columns.
-const LEGACY_REVIEW_HEADERS = ['Clarity of Concept and Vision', 'Pedagogical Need',
-  'Quality of Proposed Lab', 'Job Relevance', 'User Experience',
-  'Overall Feedback', 'Additional Comments / Suggestions'];
 
 const HEADERS = Object.freeze({
   Drafts: ['Draft ID', 'Proposal ID', 'Reviewer Email', 'Answers JSON', 'Updated At', 'Revision', 'Status', 'Review ID', 'Institute Name', 'Proposal Name', 'Domain', 'Role'],
@@ -399,18 +395,15 @@ function getReview(token, proposalId) {
   }
   const proposalTable = table_(db, CONFIG.PROPOSALS_SHEET, HEADERS.Proposals);
   const candidateLink = entry.proposal._row ? labLinkFromCell_(proposalTable, entry.proposal, 'Proposal Link') : '';
-  const result = Object.assign({}, entry.summary, {numberOfExperiments:text_(entry.proposal['No. of Experiments']),reviewId: '', ratings: [], overallFeedback: '', additionalComments: '', legacy: !entry.review,
+  const result = Object.assign({}, entry.summary, {numberOfExperiments:text_(entry.proposal['No. of Experiments']),reviewId: '', ratings: [], legacy: !entry.review,
     link: /^https:\/\//i.test(candidateLink) ? candidateLink : ''});
   if (entry.review) {
     result.rank=text_(entry.review.Rank)?Number(entry.review.Rank):null;
     result.justification=text_(entry.review['Rank Justification']);
     result.reviewId = text_(entry.review['Review ID']);
-    result.formVersion=text_(entry.review['Form Version'])==='2'?'2':'1';
-    result.ratingMaximum=result.formVersion==='2'?6:5;
-    const labels=result.formVersion==='2'?REVIEW_QUESTIONS.map(q=>[q[1],q[1]+' (1–6)']):LEGACY_REVIEW_HEADERS.slice(0,5).map(h=>[h,h]);
-    result.ratings=labels.map(pair=>({label:pair[0],value: Number.isInteger(Number(entry.review[pair[1]])) && Number(entry.review[pair[1]])>=1 && Number(entry.review[pair[1]])<=result.ratingMaximum ? Number(entry.review[pair[1]]) : null}));
-    result.overallFeedback=text_(entry.review['Overall Feedback']);
-    result.additionalComments=text_(entry.review['Additional Comments / Suggestions']);
+    result.formVersion='2';
+    result.ratingMaximum=6;
+    result.ratings=REVIEW_QUESTIONS.map(q=>{const value=Number(entry.review[q[1]+' (1–6)']);return {label:q[1],value:Number.isInteger(value) && value>=1 && value<=6 ? value : null};});
     result.reviewerComments=text_(entry.review['Reviewer Comments / Suggestions']);
   }
   return result;
@@ -456,45 +449,6 @@ function reviewFileName_(review) {
   const date = review.order > 0 ? Utilities.formatDate(new Date(review.order), CONFIG.TIME_ZONE, 'yyyy-MM-dd') : 'Date Not Recorded';
   return [part(review.name, 'Proposal', 90), part(review.id, 'No ID', 45),
     part(review.reviewer, 'Reviewer Not Recorded', 60), date].join('_') + '.pdf';
-}
-
-function reviewHtmlText_(value) {
-  return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
-    return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[character];
-  });
-}
-
-/** Standalone printable HTML; no scripts, external resources or client identity fields. */
-function reviewDocumentHtml_(review) {
-  const esc = reviewHtmlText_;
-  const metadata = [['Proposal ID', review.id], ['Domain', review.domain], ['Experiments', review.numberOfExperiments],
-    ['Reviewed Date', review.submittedAt], ['Review ID', review.reviewId],
-    ['Reviewer', (review.assignedReviewers || []).join(', ') || 'Not recorded']];
-  if (Object.prototype.hasOwnProperty.call(review, 'rank')) {
-    metadata.push(['Rank', review.rank == null ? '-' : review.rank]);
-    metadata.push(['Rank Justification',review.justification || 'None']);
-  }
-  const rows = review.ratings.map(function (rating, index) {
-    return '<tr><td>' + (index + 1) + '</td><td>' + esc(rating.label) + '</td><td>' +
-      esc(rating.value == null ? 'Not recorded' : rating.value + '/' + review.ratingMaximum) + '</td></tr>';
-  }).join('');
-  const link = review.link ? '<a href="' + esc(review.link) + '">' + esc(review.link) + '</a>' : 'Not available';
-  const legacyFeedback = review.formVersion === '2' ? '' : '<h2>Overall Feedback</h2><p class="text">' + esc(review.overallFeedback || 'Not recorded') + '</p>';
-  const comments = review.formVersion === '2' ? review.reviewerComments : review.additionalComments;
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Proposal Review</title><style>' +
-    '@page{size:A4;margin:16mm}body{font:11pt/1.4 Arial,sans-serif;color:#253b43}' +
-    'h1{font-size:20pt;margin:0 0 5mm}h2{font-size:13pt;margin:6mm 0 3mm}' +
-    '.brand{font-size:10pt;color:#526e75;margin:0 0 2mm}.meta{margin:2mm 0;word-wrap:break-word;white-space:pre-wrap}' +
-    'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #dfe8e4;padding:7pt;text-align:center;vertical-align:middle;word-wrap:break-word}' +
-    'th{background:#edf4f1}thead{display:table-header-group}tr{page-break-inside:avoid}' +
-    '.text{white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}a{color:#315f68;word-wrap:break-word}' +
-    '.footer{font-size:9pt;border-top:1px solid #dfe8e4;padding-top:3mm;margin-top:6mm}</style></head><body>' +
-    '<p class="brand">Virtual Labs - Proposal Review Portal</p><h1>Proposal Review Form</h1><h2>' + esc(review.name) + '</h2>' +
-    metadata.map(function (item) {return '<p class="meta"><strong>' + esc(item[0]) + ':</strong> ' + esc(item[1] || 'Not recorded') + '</p>';}).join('') +
-    '<p class="meta"><strong>Proposal Link:</strong> ' + link + '</p><h2>Submitted Ratings</h2>' +
-    '<table><colgroup><col style="width:10%"><col style="width:65%"><col style="width:25%"></colgroup><thead><tr><th>S.No.</th><th>Evaluation Parameter</th><th>Rating</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-    legacyFeedback + '<h2>' + (review.formVersion === '2' ? 'Reviewer Comments / Suggestions' : 'Additional Comments / Suggestions') + '</h2><p class="text">' + esc(comments || 'None') + '</p>' +
-    '<p class="footer">Final submission - read only. Ratings use the original ' + esc(review.ratingMaximum) + '-point scale.</p></body></html>';
 }
 
 /** This RPC rechecks Role and Status; hiding an admin button is not authorization. */
@@ -691,16 +645,13 @@ function ownDraft_(table, id, email) {
 
 function draftPayload_(draft) {
   if (!draft) return null;
-  const stored=JSON.parse(draft['Answers JSON']);
-  return {answers:stored.formVersion==='2'?stored:draftAnswers_({}),
-    legacyAnswers:stored.formVersion==='2'?(stored.legacyAnswers||null):stored,
+  return {answers:JSON.parse(draft['Answers JSON']),
     version:text_(draft.Revision),updatedAt:historyDate_(draft['Updated At']).label};
 }
-function preserveLegacyDraft_(answers, draft) {
+/** Keeps the record of an assistant hand-off when the LDC saves over the handed-off draft. */
+function keepAssistantOrigin_(answers, draft) {
   if (!draft) return answers;
   const old=JSON.parse(draft['Answers JSON']);
-  const legacy=old.formVersion==='2'?old.legacyAnswers:old;
-  if(legacy) answers.legacyAnswers=legacy;
   if(old.assistantOrigin)answers.assistantOrigin=old.assistantOrigin;
   return answers;
 }
@@ -746,7 +697,7 @@ function saveDraft(token, data) {
     const drafts = table_(db, CONFIG.DRAFTS_SHEET, HEADERS.Drafts), draft = ownDraft_(drafts, id, user.email);
     checkClaim_(drafts.rows, id, user);
     checkDraftVersion_(draft, data);
-    const answers = preserveLegacyDraft_(draftAnswers_(data),draft), now = new Date(), version = Utilities.getUuid();
+    const answers = keepAssistantOrigin_(draftAnswers_(data),draft), now = new Date(), version = Utilities.getUuid();
     writeDraft_(drafts, draft, { 'Draft ID': draft ? draft['Draft ID'] : Utilities.getUuid(),
       'Proposal ID': id, 'Reviewer Email': user.email, 'Answers JSON': JSON.stringify(answers),
       'Updated At': now, Revision: version, Status: 'Draft', 'Review ID': '',
@@ -760,21 +711,16 @@ function saveDraft(token, data) {
 function closeDrafts_(db, review) {
   try {
     const drafts = table_(db, CONFIG.DRAFTS_SHEET, HEADERS.Drafts);
-    const answers = {};
-    if(text_(review['Form Version'])==='2') {
-      answers.formVersion='2';
-      REVIEW_QUESTIONS.forEach(q=>answers[q[0]]=String(review[q[1]+' (1–6)']||''));
-      answers.reviewerComments=text_(review['Reviewer Comments / Suggestions']);
-    } else {
-      ['clarity','pedagogicalNeed','quality','jobRelevance','userExperience','overallFeedback','additionalComments'].forEach((key,i)=>answers[key]=String(review[LEGACY_REVIEW_HEADERS[i]]||''));
-    }
+    const answers = {formVersion:'2'};
+    REVIEW_QUESTIONS.forEach(q=>answers[q[0]]=String(review[q[1]+' (1–6)']||''));
+    answers.reviewerComments=text_(review['Reviewer Comments / Suggestions']);
     drafts.rows.filter(function (d) { return text_(d['Proposal ID']) === text_(review['Proposal ID']) && normalized_(d.Status) === 'draft'; })
       .forEach(function (d) {
         const own = normalized_(d['Reviewer Email']) === normalized_(review['Reviewer Email']);
         const changes = { Status: own ? 'Submitted' : 'Closed', 'Review ID': review['Review ID'],
           Revision: Utilities.getUuid(), 'Updated At': review['Submission Date/Time'] };
         if (own) {
-          changes['Answers JSON'] = JSON.stringify(preserveLegacyDraft_(Object.assign({},answers),d));
+          changes['Answers JSON'] = JSON.stringify(keepAssistantOrigin_(Object.assign({},answers),d));
           ['Institute Name', 'Proposal Name', 'Domain', 'Role'].forEach(function (h) {
             changes[h] = text_(review[h]);
           });
@@ -886,7 +832,7 @@ function rankingEntries_(db, user) {
   const current = new Set(table_(db, CONFIG.PROPOSALS_SHEET, HEADERS.Proposals).rows.map(p => text_(p['Proposal ID'])).filter(Boolean));
   return snapshot_(db, user).filter(e => current.has(e.summary.id) && e.summary.state === 'reviewed').map(e => ({
     id: e.summary.id, name: e.summary.name, domain: e.summary.domain,
-    overallRating: e.review && text_(e.review['Form Version'])==='2' && /^[1-6]$/.test(String(e.review['Overall Rating (1–6)'])) ? Number(e.review['Overall Rating (1–6)']) : null,
+    overallRating: e.review && /^[1-6]$/.test(String(e.review['Overall Rating (1–6)'])) ? Number(e.review['Overall Rating (1–6)']) : null,
     institute: text_(e.proposal['Institute Name']), status: e.summary.state, downloadable: !!e.review,
     justification:text_(e.review && e.review['Rank Justification']),
     reviewAuthorEmail: normalized_((e.review || e.proposal)['Reviewer Email']),
@@ -950,9 +896,9 @@ function rankingValues_(row) {
   return values;
 }
 function rankingSetVersion_(entries) { return hash_(JSON.stringify(entries.map(p => [p.id,p.reviewAuthorEmail]).sort((a,b)=>a[0].localeCompare(b[0])))); }
-/** First seven current-form answers only; legacy/incomplete reviews have no 42-point score. */
+/** Sum of the first seven ratings (out of 42); an incomplete review has no score. */
 function ldcOverallScore_(review) {
-  if(!review || text_(review['Form Version'])!=='2')return null;
+  if(!review)return null;
   const scores=REVIEW_QUESTIONS.slice(0,7).map(q=>Number(review[q[1]+' (1–6)']));
   return scores.every(value=>Number.isInteger(value) && value>=1 && value<=6)?scores.reduce((sum,value)=>sum+value,0):null;
 }
@@ -989,7 +935,7 @@ function getRankingData(token) {
     .filter(p=>text_(p['Proposal ID']) && normalized_(p.Domain)===normalized_(user.domain))
     .map(p=>text_(p['Proposal ID']))).size : 0;
   return { domain: user.domain, domainTotal:domainTotal, proposals: owned, saved: saved, rankLimit: owned.length,
-    reservedRanks: [], migrated:!!(record && record._legacySource),
+    reservedRanks: [],
     version: record ? text_(record.Revision) : '', proposalSetVersion: rankingSetVersion_(owned),
     updatedAt: record ? historyDate_(record['Updated At']).label : '' };
 }

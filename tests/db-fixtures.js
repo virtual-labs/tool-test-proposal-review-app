@@ -53,13 +53,20 @@ export async function database() {
 }
 
 // A connection pool that acts as the portal_app login, so the access rules apply as in production.
+// PGlite has one connection, so requests take turns, as they would queue for a pooled connection.
 export function portalPool(db) {
   const query = (sql, params) => params ? db.query(sql, params) : db.query(sql);
+  let turn = Promise.resolve();
+  const take = () => { let release; const previous = turn; turn = new Promise(resolve => { release = resolve; }); return previous.then(() => release); };
   return {
     async connect() {
-      return { async query(sql, params) { if (/^begin/.test(sql)) { await db.exec(`${sql}; set local role portal_app`); return { rows: [] }; } return query(sql, params); }, release() {} };
+      const release = await take();
+      return { async query(sql, params) { if (/^begin/.test(sql)) { await db.exec(`${sql}; set local role portal_app`); return { rows: [] }; } return query(sql, params); }, release };
     },
-    async query(sql, params) { await db.exec('begin; set local role portal_app'); try { return await query(sql, params); } finally { await db.exec('commit'); } },
+    async query(sql, params) {
+      const release = await take();
+      try { await db.exec('begin; set local role portal_app'); try { return await query(sql, params); } finally { await db.exec('commit'); } } finally { release(); }
+    },
     async end() {}
   };
 }

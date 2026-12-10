@@ -34,8 +34,7 @@ export async function reviewPdf({fileName,review:r}) {
   doc.font('Helvetica').moveDown(1.4);
   function section(title,text){heading(title);doc.text(text||'None',left,doc.y,{width,lineGap:3});doc.moveDown(1);}
   metadata('Remarks',r.remarks||'None');
-  if(r.formVersion!=='2')section('Overall Feedback',r.overallFeedback);
-  section('Reviewer Comments / Suggestions',r.formVersion==='2'?r.reviewerComments:r.additionalComments);
+  section('Reviewer Comments / Suggestions',r.reviewerComments);
   space(35);const y=doc.y;doc.strokeColor(border).moveTo(left,y).lineTo(left+width,y).stroke();
   doc.fontSize(9).text(`Final submission - read only. Ratings use the original ${r.ratingMaximum}-point scale.`,left,y+12,{width});
   doc.end();

@@ -345,7 +345,7 @@ export class PostgresData {
     }, { write });
   }
 
-  async snapshot(_id, names, principal) {
+  async snapshot(names, principal) {
     return this.withSnapshot(principal, names, false, snapshot => snapshot);
   }
 

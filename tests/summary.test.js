@@ -15,18 +15,18 @@ test('summary exposes only portal-wide aggregates for every role, with sets and 
   assert.equal(result.institutes.length,2);
   assert.equal(domain.getSummaryData('cookie',{set:'A'}).domains[0].labs,1);
   assert.equal(domain.getSummaryData('cookie',{set:'B'}).domains[0].pending,1);
-  assert.equal(db.pending.length,0);
+  for(const name of ['Proposals','Completed Reviews'])assert.deepEqual(db.getSheetByName(name).values,new SheetSnapshot(payload(tables)).getSheetByName(name).values);
  }
 });
 test('summary uses completed reviews, handles missing labels and rejects duplicate IDs and disabled users',()=>{
  const tables=fixtureTables(),h=tables.Proposals[0];
  tables.Proposals[1][h.indexOf('Domain')]='';tables.Proposals[1][h.indexOf('Institute Name')]='';tables.Proposals[1][h.indexOf('No. of Experiments')]='-3';
- const rh=tables['Completed Reviews'][0];tables['Completed Reviews'].push(rh.map(k=>k==='Proposal ID'?'P1':''));
+ const rh=tables['Completed Reviews'][0];tables['Completed Reviews'].push(rh.map(k=>k==='Proposal ID'?'A_P1':''));
  const admin={email:'admin@example.com',activeRole:'Admin'};
  const domain=createDomain(new SheetSnapshot(payload(tables)),admin);
  const row=domain.getSummaryData('cookie').domains.find(r=>r.name==='Not configured');assert.equal(row.reviewed,1);assert.equal(row.missingExperiments,1);
  assert.throws(()=>createDomain(new SheetSnapshot(payload(tables)),{email:'disabled@example.com',activeRole:'LDC'}).getSummaryData('cookie'));
- tables.Proposals[2][0]='P1';assert.throws(()=>createDomain(new SheetSnapshot(payload(tables)),admin).getSummaryData('cookie'),/Duplicate Proposal ID/);
+ tables.Proposals[2][0]='A_P1';assert.throws(()=>createDomain(new SheetSnapshot(payload(tables)),admin).getSummaryData('cookie'),/Duplicate Proposal ID/);
 });
 
 test('selected summary totals follow saved Yes choices, set and missing experiment values',()=>{

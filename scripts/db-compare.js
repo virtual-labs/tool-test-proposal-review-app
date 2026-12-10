@@ -100,7 +100,7 @@ async function main() {
   console.log('Connecting to the database as portal_app…');
   const database = new PostgresData(settings);
   try {
-    printReport(await compareReads(sheetDb, session => database.snapshot(settings.spreadsheetId, DATA_SHEETS, session)));
+    printReport(await compareReads(sheetDb, session => database.snapshot(DATA_SHEETS, session)));
   } finally {
     await database.end();
   }
