@@ -27,7 +27,6 @@ function entered(value) {
 }
 export class SheetSnapshot {
   constructor(payload) {
-    this.pending=[];
     this.sheets=new Map((payload.sheets||[]).map(s=>[s.properties.title,new Sheet(this,s,payload.properties?.timeZone || 'Asia/Kolkata')]));
   }
   getSheetByName(name) {return this.sheets.get(name) || null;}
@@ -70,34 +69,24 @@ class Range {
   setValues(values){
     if(values.length!==this.rows || values.some(row=>row.length!==this.cols))throw new Error('Invalid sheet write dimensions');
     const s=this.sheet;
-    if(this.row+this.rows>s.gridRows || this.col+this.cols>s.gridCols){
-      s.gridRows=Math.max(s.gridRows,this.row+this.rows);s.gridCols=Math.max(s.gridCols,this.col+this.cols);
-      s.db.pending.push({updateSheetProperties:{properties:{sheetId:s.id,gridProperties:{rowCount:s.gridRows,columnCount:s.gridCols}},fields:'gridProperties.rowCount,gridProperties.columnCount'}});
-    }
+    s.gridRows=Math.max(s.gridRows,this.row+this.rows);s.gridCols=Math.max(s.gridCols,this.col+this.cols);
     for(let r=0;r<this.rows;r++)for(let c=0;c<this.cols;c++){
       s.values[this.row+r] ||= [];s.values[this.row+r][this.col+c]=values[r][c];
       s.cells[this.row+r] ||= [];s.cells[this.row+r][this.col+c]={userEnteredValue:entered(values[r][c])};
     }
-    s.db.pending.push({updateCells:{range:{sheetId:s.id,startRowIndex:this.row,endRowIndex:this.row+this.rows,startColumnIndex:this.col,endColumnIndex:this.col+this.cols},rows:values.map(row=>({values:row.map(value=>({userEnteredValue:entered(value)}))})),fields:'userEnteredValue'}});
   }
 }
+// Reads the Google Sheet, read-only. Only the import and comparison scripts use it now:
+// the portal itself keeps its data in PostgreSQL.
 export class Sheets {
   constructor(settings,client) {
     this.settings=settings;
-    this.client=client || new GoogleAuth({credentials:{client_email:settings.clientEmail,private_key:settings.privateKey},scopes:['https://www.googleapis.com/auth/spreadsheets']});
+    this.client=client || new GoogleAuth({credentials:{client_email:settings.clientEmail,private_key:settings.privateKey},scopes:['https://www.googleapis.com/auth/spreadsheets.readonly']});
   }
   async snapshot(id,names) {
     const query=new URLSearchParams({includeGridData:'true',fields:'properties(timeZone),sheets(properties(sheetId,title,gridProperties),data(startRow,startColumn,rowData(values(effectiveValue,formattedValue,userEnteredValue,hyperlink,textFormatRuns,effectiveFormat(numberFormat)))))'});
     for(const name of names)query.append('ranges',`'${name.replaceAll("'","''")}'`);
     const {data}=await this.client.request({url:`https://sheets.googleapis.com/v4/spreadsheets/${id}?${query}`,method:'GET',timeout:15000,retry:false});
     return new SheetSnapshot(data);
-  }
-  async commit(id,db,lease) {
-    if(!db.pending.length)return;
-    await lease.verify();
-    // One atomic batch, with retries disabled: never blindly repeat an ambiguous write.
-    try{await this.client.request({url:`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`,method:'POST',data:{requests:db.pending},timeout:15000,retry:false});}
-    catch(error){lease.uncertain=true;throw error;}
-    db.pending.length=0;
   }
 }

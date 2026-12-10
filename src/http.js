@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { Sheets } from './sheets.js';
+import { PostgresData } from './postgres.js';
 import { Coordination } from './coordination.js';
 import { Auth } from './auth.js';
 import { Portal } from './service.js';
@@ -7,6 +7,12 @@ import { createDomain } from './domain.js';
 import { PortalError } from './errors.js';
 import { diagnostic } from './diagnostics.js';
 
+// One database pool per server instance, reused by every request it serves.
+let database;
+function portalData(settings){
+  database ||= new PostgresData(settings);
+  return database;
+}
 export function securityHeaders(res,{development=false}={}) {
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -53,17 +59,17 @@ export function createHandler(dependencies) {
       const settings=dependencies?.settings || config();
       if(req.headers.origin!==settings.origin)throw new PortalError('Request origin is not allowed.',403);
       stage='services';
-      const sheets=dependencies?.sheets || new Sheets(settings);
+      const data=dependencies?.data || portalData(settings);
       const coordination=dependencies?.coordination || new Coordination(settings);
-      const auth=dependencies?.auth || new Auth(settings,sheets,coordination);
-      const portal=dependencies?.portal || new Portal(settings,sheets,coordination,auth);
+      const auth=dependencies?.auth || new Auth(settings,coordination);
+      const portal=dependencies?.portal || new Portal(settings,data,auth);
       const token=tokenFrom(req,settings),{action,args}=body;
       const ip=process.env.VERCEL?String(req.headers['x-forwarded-for']||'unknown').split(',')[0].trim():req.socket?.remoteAddress||'local';
       let result;
       if(action==='requestOtp'){
         stage='otp-request';
         if(args.length!==1)throw new PortalError('Email is required.');
-        result=await auth.requestOtp(args[0],ip,async email=>{stage='google-sheets-user-lookup';const user=await portal.registeredUser(email);stage='otp-request';return user;});
+        result=await auth.requestOtp(args[0],ip,async email=>{stage='database-user-lookup';const user=await portal.registeredUser(email);stage='otp-request';return user;});
       }else if(action==='verifyOtp'){
         stage='otp-verification';
         if(args.length!==3)throw new PortalError('Email, challenge, and code are required.');
@@ -78,7 +84,7 @@ export function createHandler(dependencies) {
         const session=await auth.authenticate(token);
         await coordination.limit(`request:${session.email}`,180,60);
         if(action==='session'||action==='switchRole'){
-          const db=await sheets.snapshot(settings.spreadsheetId,['Users']);
+          const db=await data.snapshot(['Users'],session);
           const user=createDomain(db,session).currentUser();
           if(action==='switchRole'){
             if(args.length!==2||!user.roles.includes(args[1]))throw new PortalError('That role is not assigned to you.',403);

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Auth,normalizedEmail} from '../src/auth.js';
-import {MemorySheets,MemoryCoordination,settings} from './fixtures.js';
+import {TestDatabase,MemoryCoordination,settings} from './fixtures.js';
 import {Portal} from '../src/service.js';
-function setup(){const sheets=new MemorySheets(),coordination=new MemoryCoordination(),outbox=[],auth=new Auth(settings,sheets,coordination,async(_settings,message)=>outbox.push(message));const portal=new Portal(settings,sheets,coordination,auth);return {auth,coordination,outbox,user:e=>portal.registeredUser(e)};}
+function setup(){const data=new TestDatabase(),coordination=new MemoryCoordination(),outbox=[],auth=new Auth(settings,coordination,async(_settings,message)=>outbox.push(message));const portal=new Portal(settings,data,auth);return {auth,coordination,outbox,user:e=>portal.registeredUser(e)};}
 const code=x=>x.outbox.at(-1).body.match(/code is (\d{6})/)[1];
 test('OTP is delivered only to active users, never returned or stored as plaintext, and is single use',async()=>{
   const x=setup(),request=await x.auth.requestOtp('LDC@example.com','test',x.user);
