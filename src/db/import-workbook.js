@@ -15,7 +15,8 @@ const RATINGS = [
   ['overall_rating', 'Overall Rating (1–6)']
 ];
 const ROLES = { 'admin': 'admin', 'pic': 'pic', 'assistant reviewer': 'assistant_reviewer' };
-const SELECTIONS = { 'yes': 'selected', 'on hold': 'on_hold', 'no': 'not_selected' };
+// "-" is what the portal saves when an LDC clears a selection; it means no decision.
+const SELECTIONS = { 'yes': 'selected', 'on hold': 'on_hold', 'no': 'not_selected', '-': null };
 const DRAFT_STATUSES = { 'draft': 'draft', 'assistant draft': 'assistant_draft', 'submitted to ldc': 'submitted_to_ldc', 'submitted': 'submitted', 'closed': 'closed' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TITLE_WORDS = new Set(['dr', 'prof', 'professor', 'mr', 'mrs', 'ms', 'shri', 'smt', 'sh']);
@@ -344,7 +345,7 @@ export function buildImport(snapshot, { timeZone = 'Asia/Kolkata', newId = rando
       order_mode: mode === 'manual' ? 'manual' : mode === 'auto' ? 'auto' : null,
       ranked_at: parseTime(row['Rank Updated At'], timeZone)?.toISOString() ?? null });
     const selected = key(row.Selected);
-    if (selected && !SELECTIONS[selected]) problems.push(`${where}: Selected must be Yes, No or On Hold`);
+    if (selected && !(selected in SELECTIONS)) problems.push(`${where}: Selected must be Yes, No, On Hold or -`);
     const revision = text(row['Selection Revision']);
     selections.push({ proposal_id: proposal.proposal_id, decision: SELECTIONS[selected] ?? null, remarks: text(row.Remarks),
       decided_by: SELECTIONS[selected] ? reviewer.user_id : null, revision: UUID.test(revision) ? revision.toLowerCase() : newId() });

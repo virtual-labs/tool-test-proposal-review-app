@@ -78,14 +78,19 @@ test('the database shows nothing without a valid sign-in, and sign-in uses the p
   assert.equal(await data.registeredUser('nobody@example.com'), null);
 });
 
-test('saving is refused while the portal reads from the database', async () => {
+test('a save goes through the database inside the portal lock, and reads stay read-only', async () => {
   const data = await loaded();
   let locked = 0;
-  const portal = new Portal({ spreadsheetId: 'x' }, data, { withLock: async () => { locked++; } }, null);
-  await assert.rejects(portal.execute('saveDraft', ['cookie', {}], LDC), error => error.status === 503);
-  assert.equal(locked, 0);
+  const lock = { withLock: async (_key, callback) => { locked++; return callback({ assert() {}, async verify() {} }); } };
+  const portal = new Portal({ spreadsheetId: 'x' }, data, lock, null);
+  const saved = await portal.execute('saveDraft', ['cookie', { proposalId: 'A_CSE02', draftVersion: '' }], LDC);
+  assert.equal(saved.success, true);
+  assert.equal(locked, 1);
+  const drafts = records(await data.snapshot('x', ['Draft Reviews'], LDC), 'Draft Reviews');
+  assert.deepEqual(drafts.map(d => [d['Proposal ID'], d.Status, d.Revision]), [['A_CSE02', 'Draft', saved.version]]);
   const result = await portal.execute('getRankingData', ['cookie'], LDC);
   assert.ok(Array.isArray(result.proposals));
+  assert.equal(locked, 1);
 });
 
 test('DATA_SOURCE settings and the database connection settings', () => {

@@ -64,9 +64,21 @@ in `app.schema_migrations`. Never edit a file that has been applied: add a new n
 `postgres.<project-ref>` to `portal_app.<project-ref>` and the `portal_app` password. The app
 connects as `portal_app` only, so the access rules in `0005_access.sql` apply to every request.
 
-`DATA_SOURCE` chooses where the portal reads from: `sheets` (the default, and what the live
-portal uses) or `postgres`. With `postgres`, every screen reads from the database, and saving
-is refused with a message until the save actions are moved over.
+`DATA_SOURCE` chooses where the portal keeps its data: `sheets` (the default, and what the live
+portal uses) or `postgres`.
+
+With `postgres`, each request runs in one database transaction that carries the user's identity:
+the portal reads the data, applies the same rules as before (they live in `src/domain.js`, unchanged),
+and writes back only the rows the action changed. Saves wait for each other, as they did with the
+sheet. If anything fails, nothing is saved and the user is asked to refresh and check. Every change
+is recorded in `audit.audit_log` with the user who made it.
+
+Columns the sheet kept by hand (a proposal's Status, Reviewer, Reviewer Email and Review Date) are
+worked out from the final reviews instead, so they can no longer disagree.
+
+Pointing a local copy at the database (`DATA_SOURCE=postgres` in `.env`) changes the database for
+real. Once anything has been saved that way, `npm run db:import:replace` refuses to run, so that a
+re-import can never wipe real work. Browsing is safe; save only when that data is meant to stay.
 
 ## Checking that the database shows what the sheet shows
 

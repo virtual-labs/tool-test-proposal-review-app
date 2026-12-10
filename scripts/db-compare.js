@@ -25,14 +25,18 @@ function run(db, session, action, args) {
   catch (error) { return { error: error.message }; }
 }
 
-function clean(value) {
+function clean(value, ignore = IGNORED_KEY) {
   if (value instanceof Date) return value.toISOString();
-  if (Array.isArray(value)) return value.map(clean);
+  if (Array.isArray(value)) return value.map(item => clean(item, ignore));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).filter(([key]) => !IGNORED_KEY.test(key))
-      .map(([key, item]) => [key, /email/i.test(key) && typeof item === 'string' ? item.toLowerCase() : clean(item)]));
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !ignore.test(key))
+      .map(([key, item]) => [key, /email/i.test(key) && typeof item === 'string' ? item.toLowerCase() : clean(item, ignore)]));
   }
   return value;
+}
+
+export function sameResult(a, b, ignore = IGNORED_KEY) {
+  return differences(clean(a, ignore), clean(b, ignore));
 }
 
 function differences(a, b, path = '', found = []) {
@@ -44,7 +48,7 @@ function differences(a, b, path = '', found = []) {
 }
 
 // sheetDb: a snapshot of the Google Sheet. databaseSnapshot(session): a snapshot from PostgreSQL for that user.
-export async function compareReads(sheetDb, databaseSnapshot, { sampleSize = 15 } = {}) {
+export async function compareReads(sheetDb, databaseSnapshot, { sampleSize = 15, ignore = IGNORED_KEY } = {}) {
   const [headers, ...rows] = sheetDb.getSheetByName('Users').getDataRange().getValues();
   const emails = rows.map(row => String(row[headers.indexOf('Email')] || '').trim().toLowerCase()).filter(Boolean);
   const proposalRows = sheetDb.getSheetByName('Proposals').getDataRange().getValues();
@@ -63,7 +67,7 @@ export async function compareReads(sheetDb, databaseSnapshot, { sampleSize = 15 
       const calls = [...SCREENS.map(action => [action, []]), ...PROPOSAL_SCREENS.flatMap(action => sample.map(id => [action, [id]]))];
       for (const [action, args] of calls) {
         report.checks++;
-        const found = differences(clean(run(sheetDb, session, action, args)), clean(run(databaseDb, session, action, args)));
+        const found = sameResult(run(sheetDb, session, action, args), run(databaseDb, session, action, args), ignore);
         if (found.length) report.mismatches.push({ email, role: activeRole, action, args, found });
       }
     }

@@ -24,18 +24,31 @@ export class Portal {
   async execute(action,args,session) {
     if(!READ_ACTIONS.has(action)&&!WRITE_ACTIONS.has(action))throw new PortalError('Invalid portal action.');
     if(args.length>2 || (args[1]!=null && (typeof args[1]!=='object'||Array.isArray(args[1]))) && WRITE_ACTIONS.has(action))throw new PortalError('Invalid action arguments.');
-    if(this.sheets.readOnly && WRITE_ACTIONS.has(action))throw new PortalError('Saving is not switched on yet while the portal reads from the database.',503);
-    const execute=async lease=>{
-      const db=await this.sheets.snapshot(this.settings.spreadsheetId,DATA_SHEETS,session);
-      const emails=[];
+    const write=WRITE_ACTIONS.has(action);
+    const run=(db,lease,emails)=>{
       const domain=createDomain(db,session,{assertWritable:()=>{if(!lease)throw new Error('Unexpected write during read');lease.assert();},onEmail:message=>emails.push(message)});
       domain.currentUser();
-      let result;
-      try{result=domain[action]('cookie',...args.slice(1));}
+      try{return domain[action]('cookie',...args.slice(1));}
       catch(error){throw new PortalError(error.message,/AUTH_REQUIRED:/.test(error.message)?401:/ADMIN_REQUIRED:|not assigned|not available|Only |access is/.test(error.message)?403:400);}
-      if(lease) {
-        try{await this.sheets.commit(this.settings.spreadsheetId,db,lease);}
-        catch {throw new PortalError('Could not confirm the update. Refresh and check your saved work before retrying.',503);}
+    };
+    const execute=async lease=>{
+      const emails=[];
+      let result;
+      if(this.sheets.withSnapshot) {
+        // Database: read, rules and save happen in one transaction; any failure saves nothing.
+        try{result=await this.sheets.withSnapshot(session,DATA_SHEETS,write,db=>run(db,lease,emails));}
+        catch(error){
+          if(error instanceof PortalError || !write)throw error;
+          console.error('DATABASE_WRITE_FAILED',{code:error.code,message:error.message});
+          throw new PortalError('Could not save the change. Refresh and check your saved work before retrying.',503);
+        }
+      }else{
+        const db=await this.sheets.snapshot(this.settings.spreadsheetId,DATA_SHEETS,session);
+        result=run(db,lease,emails);
+        if(lease) {
+          try{await this.sheets.commit(this.settings.spreadsheetId,db,lease);}
+          catch {throw new PortalError('Could not confirm the update. Refresh and check your saved work before retrying.',503);}
+        }
       }
       if(action==='downloadReview')result=await reviewPdf(result);
       if(emails.length && result && !result.alreadySaved) {
@@ -49,6 +62,6 @@ export class Portal {
       }
       return result;
     };
-    return WRITE_ACTIONS.has(action)?this.coordination.withLock(`data:${this.settings.spreadsheetId}`,execute):execute(null);
+    return write?this.coordination.withLock(`data:${this.settings.spreadsheetId}`,execute):execute(null);
   }
 }
