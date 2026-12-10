@@ -76,6 +76,18 @@ Running the portal locally (`npm run dev`) works on the Supabase database for re
 been saved, `npm run db:import:replace` refuses to run, so that a re-import can never wipe real work.
 Browsing is safe; save only when that data is meant to stay.
 
+## Pre-flight check
+
+```
+npm run db:preflight
+```
+
+Reads only. Checks that every migration is applied, that `portal_app` cannot bypass the access
+rules, that row-level security is on for every table, that the Supabase Data API roles cannot reach
+the portal's schemas, that the data is loaded, and that an Admin can sign in and open the Admin
+dashboard through `DATABASE_URL`. It also reports whether anything has been saved through the
+portal yet. Run it before the switch-over and whenever something looks wrong.
+
 ## Checking that the database shows what the sheet shows (switch-over only)
 
 ```

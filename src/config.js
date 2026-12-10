@@ -13,5 +13,7 @@ export function config(env = process.env) {
   return {origin:origin.origin, secure:origin.protocol === 'https:',
     databaseUrl:env.DATABASE_URL, databaseCa:env.DATABASE_CA_CERT,
     otpSecret:env.OTP_SECRET, redisUrl:env.REDIS_REST_URL.replace(/\/$/,''), redisToken:env.REDIS_REST_TOKEN,
-    sessionSeconds:7200, mailRelayUrl:env.MAIL_RELAY_URL, mailRelaySecret:env.MAIL_RELAY_SECRET};
+    sessionSeconds:7200, mailRelayUrl:env.MAIL_RELAY_URL, mailRelaySecret:env.MAIL_RELAY_SECRET,
+    // PORTAL_READ_ONLY=true pauses every save (for maintenance); signing in and viewing still work.
+    readOnly:String(env.PORTAL_READ_ONLY||'').trim().toLowerCase()==='true'};
 }

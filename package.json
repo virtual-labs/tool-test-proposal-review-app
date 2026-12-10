@@ -18,7 +18,8 @@
     "db:import": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-import.js",
     "db:import:commit": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-import.js --commit",
     "db:import:replace": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-import.js --commit --replace",
-    "db:compare": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-compare.js"
+    "db:compare": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-compare.js",
+    "db:preflight": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-preflight.js"
   },
   "dependencies": {
     "google-auth-library": "^11.3.1",

@@ -12,6 +12,7 @@ export class Portal {
     if(!READ_ACTIONS.has(action)&&!WRITE_ACTIONS.has(action))throw new PortalError('Invalid portal action.');
     if(args.length>2 || (args[1]!=null && (typeof args[1]!=='object'||Array.isArray(args[1]))) && WRITE_ACTIONS.has(action))throw new PortalError('Invalid action arguments.');
     const write=WRITE_ACTIONS.has(action),emails=[];
+    if(write && this.settings.readOnly)throw new PortalError('Saving is paused for maintenance. Your changes have not been saved; please keep this page open and try again later.',503);
     // The rules in domain.js run on a copy of the data read in the same database transaction.
     // A read can never write; a save is written back before the transaction commits.
     const run=db=>{

@@ -105,7 +105,7 @@ This project uses JavaScript/JSX; no TypeScript typecheck is configured. See `do
 
 Import this repository in Vercel with framework preset **Other**, install command `npm ci`, build command `npm run build`, and output directory **dist**. `vercel.json` routes `/api` to `api/index.js` and sets a 60-second function budget.
 
-Configure all required variables separately for Preview and Production. Set `APP_ORIGIN` to the exact intended deployment URL, then redeploy. Do not use `VITE_` prefixes for server credentials. Follow `docs/deployment.md` before switching real users over.
+The functions run in Mumbai (`bom1`, set in `vercel.json`), next to the database. Configure all required variables separately for Preview and Production. `PORTAL_READ_ONLY=true` pauses every save for maintenance while viewing keeps working. Set `APP_ORIGIN` to the exact intended deployment URL, then redeploy. Do not use `VITE_` prefixes for server credentials. Follow [the switch-over runbook](docs/switch-over.md) to move the live portal onto the database.
 
 Official references: [React with Vite](https://react.dev/learn/build-a-react-app-from-scratch), [Vercel Node runtime](https://vercel.com/docs/functions/runtimes/node-js), [Supabase connection pooling](https://supabase.com/docs/guides/database/connecting-to-postgres).
 

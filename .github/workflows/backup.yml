@@ -1,0 +1,47 @@
+# Nightly backup of the portal database, encrypted, kept for 30 days as a workflow artifact.
+# GitHub runs scheduled workflows only from the default branch, so this starts after the merge.
+# Repository secrets needed (Settings > Secrets and variables > Actions):
+#   DATABASE_BACKUP_URL  Supabase session pooler (port 5432), user postgres.<project-ref>
+#   DATABASE_CA_CERT     the text of the Supabase SSL certificate
+#   BACKUP_PASSPHRASE    a long random passphrase; keep a copy outside GitHub, a backup cannot be opened without it
+# Restore: see docs/switch-over.md.
+name: Database backup
+on:
+  schedule:
+    - cron: '30 20 * * *'   # 02:00 IST
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      PG_MAJOR: '17'   # must be at least the server's version, shown by npm run db:preflight
+    steps:
+      - name: Install the PostgreSQL client
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y "postgresql-client-${PG_MAJOR}"
+      - name: Dump and encrypt
+        env:
+          DATABASE_BACKUP_URL: ${{ secrets.DATABASE_BACKUP_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$DATABASE_CA_CERT" > ca.crt
+          name="vlabs-portal-$(date -u +%Y%m%d-%H%M).dump"
+          PGSSLMODE=verify-full PGSSLROOTCERT=ca.crt "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump" \
+            --dbname="$DATABASE_BACKUP_URL" --format=custom --no-owner \
+            --schema=app --schema=core --schema=review --schema=audit --file="$name"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 --output "$name.gpg" "$name"
+          rm -f "$name" ca.crt
+          echo "BACKUP_FILE=$name.gpg" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error

@@ -93,6 +93,17 @@ test('a save goes through the database, and a read can never write', async () =>
   await assert.rejects(data.transaction(LDC, client => client.query(`update review.drafts set status = 'closed'`)), /read-only/);
 });
 
+test('PORTAL_READ_ONLY pauses saves but not viewing', async () => {
+  const data = await loaded();
+  const portal = new Portal({ readOnly: true }, data, null);
+  await assert.rejects(portal.execute('saveDraft', ['cookie', { proposalId: 'A_CSE02', draftVersion: '' }], LDC), error => error.status === 503 && /paused for maintenance/.test(error.message));
+  assert.ok(Array.isArray((await portal.execute('getRankingData', ['cookie'], LDC)).proposals));
+  const base = { APP_ORIGIN: 'http://localhost:3000', REDIS_REST_URL: 'https://redis.example.com', REDIS_REST_TOKEN: 't', OTP_SECRET: 'o'.repeat(32),
+    MAIL_RELAY_URL: 'https://script.google.com/macros/s/abc/exec', MAIL_RELAY_SECRET: 'm'.repeat(32), DATABASE_URL: 'postgresql://portal_app.ref:p@h:6543/postgres', DATABASE_CA_CERT: 'c' };
+  assert.equal(config(base).readOnly, false);
+  assert.equal(config({ ...base, PORTAL_READ_ONLY: 'TRUE' }).readOnly, true);
+});
+
 test('the database connection settings', () => {
   const base = { APP_ORIGIN: 'http://localhost:3000', REDIS_REST_URL: 'https://redis.example.com', REDIS_REST_TOKEN: 't',
     OTP_SECRET: 'o'.repeat(32), MAIL_RELAY_URL: 'https://script.google.com/macros/s/abc/exec', MAIL_RELAY_SECRET: 'm'.repeat(32) };
