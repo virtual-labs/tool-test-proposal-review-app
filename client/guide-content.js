@@ -1,5 +1,17 @@
 // Dashboard-by-dashboard role guides. UI names use *italics*.
 export const roleGuides={
+  "Lab Developer": [
+    {
+      "title": "*My Experiments*",
+      "points": [
+        "This page lists the experiments your PIC has assigned to you, with their lab, planned financial year and current status. The cards at the top count them by stage; click a card to show only those experiments.",
+        "Click *Update* to move an experiment forward: from Planned to Under Development when you start, and to Under Review when it is ready. Add remarks to say what was done. If changes are required after review, move it back to Under Development.",
+        "Only an Admin can mark an experiment Approved or Hosted, and only the PIC or an Admin can defer or shelve it.",
+        "Click *History* to see every status change with who made it and when, the developers the experiment has had, and its planned years.",
+        "If an experiment is missing or assigned to the wrong person, ask your institute's PIC."
+      ]
+    }
+  ],
   "LDC": [
     {
       "title": "*My Workspace*",
@@ -334,3 +346,20 @@ export const roleGuides={
     }
   ]
 };
+
+// Development Tracking pages, shown in the PIC and Admin guides.
+const developmentGuide={
+  "PIC": [
+    "*Lab Planning*: your institute's selected labs, with their status. Click *Plan* to plan the whole lab or chosen experiments, each with a financial year and an optional start date. *Save draft* keeps your work; *Submit for approval* sends it to the Admin. If the Admin returns it, their remarks show at the top; change the plan and submit again.",
+    "An experiment already planned can be planned again for a later year only when it is Planned, Deferred or Shelved, and only with a reason. Its earlier year is kept.",
+    "*Progress* on a lab's page: *Update* moves one experiment; tick several and choose *Move selected to* to update them together after a preview. Deferring or shelving needs a reason. *History* shows every change.",
+    "*Developers*: give Lab Developer access to people of your institute, then choose each experiment's developer on the lab's page. A developer with experiments cannot lose access until they are reassigned."
+  ],
+  "Admin": [
+    "*Lab Planning*, *Developers* and *Progress* work as for a PIC, for every institute.",
+    "*Plan Approvals*: approve a submitted plan, or return it with remarks. Approval can be switched off, so that plans take effect when submitted; it cannot be switched off while plans are waiting.",
+    "*Allowed Labs*: let a lab that was not selected into development, with the reason. The permission can be withdrawn until the lab has a plan.",
+    "Only an Admin marks an experiment Approved or Hosted; Hosted needs the hosted link."
+  ]
+};
+for(const [role,points] of Object.entries(developmentGuide))if(roleGuides[role])roleGuides[role].push({title:'*Development Tracking*',points});

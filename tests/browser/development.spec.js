@@ -93,3 +93,43 @@ test('a PIC gives a new person Lab Developer access and assigns them to a planne
  await page.locator('#devDevelopersBtn').click();await page.getByRole('table',{name:'Lab Developers',exact:true}).locator('tr',{hasText:'Asha Rao'}).getByRole('button',{name:'Remove access'}).click();
  await expect(page.locator('#removeDeveloperDialog')).toContainText('still assigned to 1 experiment');await expect(page.locator('#confirmRemoveDeveloperBtn')).toHaveCount(0);
 });
+
+test('a reviewer switches to Lab Developer, moves an experiment to review; the Admin approves and hosts it',async({page,request})=>{
+ await request.post('/__test/reset?development=true&planned=true');await login(page,'assistant@example.com');
+ await page.locator('#roleSelector').selectOption('Lab Developer');await expect(page.locator('#devWorkBtn')).toBeVisible();
+ await expect(page.locator('#appNav .nav-section')).toHaveText(['Development Tracking']);
+ const table=page.getByRole('table',{name:'My experiments',exact:true});await expect(table.locator('tbody tr')).toHaveCount(2);
+ await table.locator('tr',{hasText:'EXP-0001'}).getByRole('button',{name:'Update'}).click();
+ await expect(page.locator('#nextStatus')).toHaveValue('under_development');await page.locator('#statusRemarks').fill('Started the simulation');await page.locator('#saveStatusBtn').click();
+ await expect(page.locator('#notice')).toContainText('EXP-0001 is now Under Development');
+ await table.locator('tr',{hasText:'EXP-0001'}).getByRole('button',{name:'Update'}).click();await page.locator('#saveStatusBtn').click();
+ await expect(table.locator('tr',{hasText:'EXP-0001'})).toContainText('Under Review');
+ await table.locator('tr',{hasText:'EXP-0001'}).getByRole('button',{name:'Update'}).click();await expect(page.locator('#nextStatus option')).toHaveText(['Under Development']);await page.locator('#statusDialog').getByRole('button',{name:'Cancel'}).click();
+ await page.screenshot({path:'test-results/dev-my-experiments.png',fullPage:true});
+ await table.locator('tr',{hasText:'EXP-0001'}).getByRole('button',{name:'History'}).click();
+ await expect(page.getByRole('list',{name:'Status changes'}).locator('li')).toHaveCount(3);await expect(page.locator('#historyDialog')).toContainText('Started the simulation');
+ await page.screenshot({path:'test-results/dev-history.png'});
+ await page.locator('#historyDialog').getByRole('button',{name:'Close'}).click();
+ await page.locator('#logoutBtn').click();await login(page,'admin@example.com');
+ await page.locator('#devPlanningBtn').click();await page.getByRole('table',{name:'Labs',exact:true}).locator('tbody tr',{hasText:'A_P1'}).getByRole('button',{name:'Plan',exact:true}).click();
+ const progress=page.getByRole('table',{name:'Experiment progress',exact:true});
+ await progress.locator('tr',{hasText:'EXP-0001'}).getByRole('button',{name:'Update'}).click();await page.locator('#nextStatus').selectOption('approved');await page.locator('#saveStatusBtn').click();
+ await progress.locator('tr',{hasText:'EXP-0001'}).getByRole('button',{name:'Update'}).click();await expect(page.locator('#nextStatus')).toHaveValue('hosted');
+ await expect(page.locator('#saveStatusBtn')).toBeDisabled();await page.locator('#hostedUrl').fill('https://vlab.co.in/ohm');await page.locator('#saveStatusBtn').click();
+ await expect(progress.locator('tr',{hasText:'EXP-0001'})).toContainText('Hosted');await expect(page.locator('#labPlanPage')).toContainText('Lab status: Partially Hosted');
+});
+
+test('a PIC moves several experiments at once after a preview that lists what cannot move',async({page,request})=>{
+ await request.post('/__test/reset?development=true&planned=true');await login(page,'ldc@example.com');await page.locator('#roleSelector').selectOption('PIC');
+ await page.locator('#devPlanningBtn').click();await page.getByRole('table',{name:'Labs',exact:true}).locator('tbody tr',{hasText:'A_P1'}).getByRole('button',{name:'Plan',exact:true}).click();
+ const progress=page.getByRole('table',{name:'Experiment progress',exact:true});
+ await progress.locator('tr',{hasText:'EXP-0003'}).getByRole('button',{name:'Update'}).click();await page.locator('#nextStatus').selectOption('deferred');
+ await expect(page.locator('#saveStatusBtn')).toBeDisabled();await page.locator('#statusRemarks').fill('No developer this year');await page.locator('#saveStatusBtn').click();
+ await expect(progress.locator('tr',{hasText:'EXP-0003'})).toContainText('Deferred');
+ await page.getByLabel('Select all experiments').check();await page.locator('#bulkTarget').selectOption('under_development');await page.locator('#bulkPreviewBtn').click();
+ await expect(page.locator('#bulkDialog')).toContainText('Move 2 experiments to Under Development?');await expect(page.locator('#bulkDialog')).toContainText('EXP-0003 (Deferred)');
+ await page.screenshot({path:'test-results/dev-bulk.png'});
+ await page.locator('#confirmBulkBtn').click();await expect(page.locator('#notice')).toContainText('2 experiments of A_P1 moved to Under Development');
+ await expect(progress.locator('tr',{hasText:'EXP-0001'})).toContainText('Under Development');await expect(page.locator('#labPlanPage')).toContainText('Lab status: Under Development');
+ await page.screenshot({path:'test-results/dev-lab-progress.png',fullPage:true});
+});

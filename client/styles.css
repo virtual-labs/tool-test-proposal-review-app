@@ -351,3 +351,13 @@ button.danger-text { color:var(--vl-destructive-on); }
 .assign-developer-table select { min-width:200px; }
 .assign-developer-table input { min-width:160px; }
 .assign-developer-table button { margin:0; }
+.progress-table td { vertical-align:middle; }
+.progress-table input[type="checkbox"] { width:20px; height:20px; }
+.bulk-toolbar { align-items:flex-end; margin-top:12px; }
+.status-timeline { list-style:none; padding:0 0 0 16px; margin:12px 0; border-left:3px solid var(--vl-border); }
+.status-timeline li { position:relative; padding:0 0 14px 12px; }
+.status-timeline li::before { content:''; position:absolute; left:-24px; top:5px; width:12px; height:12px; border-radius:50%; background:var(--vl-primary, #E8930A); }
+.timeline-remarks { margin-top:4px; white-space:pre-wrap; }
+.plain-list { padding-left:20px; }
+#historyDialog h3 { margin:16px 0 4px; font-size:16px; }
+#statusDialog textarea, #bulkDialog textarea { min-height:90px; }

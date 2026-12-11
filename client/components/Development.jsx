@@ -152,6 +152,7 @@ function LabPlan({proposalId,onBack,development,revision,onError,busy,run,onSave
         </div>
       </>}
     </section>
+    <LabProgress data={data} revision={revision} onError={onError} busy={busy} run={run} onSaved={onSaved}/>
     <LabDevelopers data={data} busy={busy} run={run} onSaved={onSaved}/>
     {data.history.length>0&&<section className="card"><h2>Approved plans</h2>
       <Table label="Approved plans" id="planHistoryTable" stickyHeader={false} columns={[{key:'approvedAt',label:'Approved',render:h=>h.approvedAt?new Date(h.approvedAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—'},{key:'scope',label:'Scope',render:h=>h.scope==='whole_lab'?'Whole lab':'Chosen experiments'},{key:'items',label:'Experiments'},{key:'submittedBy',label:'Submitted by'}]} rows={data.history}/>
@@ -352,5 +353,135 @@ export function LabDevelopers({data,busy,run,onSaved}){
     <div className="table-wrap"><table aria-label="Developer assignments" className="assign-developer-table"><thead><tr><th>Experiment</th><th>Status</th><th>Developer</th><th>Team</th><th></th></tr></thead>
       <tbody>{working.map(e=><AssignmentRow key={e.id} experiment={e} developers={data.developers} busy={busy} run={run} onSaved={onSaved}/>)}</tbody></table></div>
     <p className="muted small">Changing the developer keeps the earlier one in the experiment's history.</p>
+  </section>;
+}
+
+// ---- Progress -----------------------------------------------------------------------------
+
+const STATUS_TONE={planned:'',under_development:'changed',under_review:'changed',changes_required:'removed',approved:'active',hosted:'active',deferred:'removed',shelved:'removed'};
+const when=value=>value?new Date(value).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
+export function StatusPill({code,label}){return <Pill tone={STATUS_TONE[code]}>{label}</Pill>;}
+
+// Moves one experiment to one of the statuses the role may choose next.
+function StatusDialog({experiment,workflow,busy,onClose,onSave}){
+  const next=workflow.transitions[experiment.status]||[];
+  // Pre-select the forward step (e.g. Approved → Hosted), not a setback such as Changes Required.
+  const order=code=>workflow.statuses.findIndex(s=>s.code===code);
+  const forward=next.find(code=>order(code)>order(experiment.status)&&!['changes_required','deferred','shelved'].includes(code));
+  const [to,setTo]=useState(forward||next[0]||''),[remarks,setRemarks]=useState(''),[hostedUrl,setHostedUrl]=useState(experiment.hostedUrl||'');
+  const status=workflow.statuses.find(s=>s.code===to);
+  const label=code=>workflow.statuses.find(s=>s.code===code)?.label||code;
+  const missing=(status?.requiresReason&&!remarks.trim())||(to==='hosted'&&!/^https?:\/\/\S+$/i.test(hostedUrl.trim()));
+  return <Dialog id="statusDialog" title={`Update ${experiment.id}`} onClose={onClose} showClose={false}>
+    <p className="muted">{experiment.title} · now <strong>{label(experiment.status)}</strong></p>
+    {next.length?<form className="admin-form" onSubmit={e=>{e.preventDefault();onSave({to,remarks,hostedUrl});}}>
+      <label>Move to<select id="nextStatus" value={to} onChange={e=>setTo(e.target.value)}>{next.map(code=><option key={code} value={code}>{label(code)}</option>)}</select></label>
+      {to==='hosted'&&<label>Hosted link<input id="hostedUrl" type="url" required value={hostedUrl} placeholder="https://" onChange={e=>setHostedUrl(e.target.value)}/></label>}
+      <label>{status?.requiresReason?'Reason (required)':'Remarks (optional)'}<textarea id="statusRemarks" maxLength={2000} value={remarks} onChange={e=>setRemarks(e.target.value)}/></label>
+      <div className="actions"><button type="button" className="secondary compact" onClick={onClose}>Cancel</button><button id="saveStatusBtn" type="submit" className="compact" disabled={busy||!to||missing}>Save</button></div>
+    </form>:<><p>{experiment.status==='hosted'?'This experiment is hosted; its work is complete.':'There is no next step you can set for this experiment. An Admin or the PIC can move it.'}</p>
+      <div className="actions"><button className="secondary compact" onClick={onClose}>Close</button></div></>}
+  </Dialog>;
+}
+
+function HistoryDialog({experimentId,revision,onError,onClose}){
+  const {data,loading}=useResource('getDevHistory',[{experimentId}],revision,onError);
+  return <Dialog id="historyDialog" title={`History — ${experimentId}`} onClose={onClose} closeLabel="Close">
+    {loading||!data?<p role="status">Loading history…</p>:<>
+      <p className="muted">{data.experiment.title} · {data.experiment.proposalId}</p>
+      <ol className="status-timeline" aria-label="Status changes">{data.changes.map((c,i)=><li key={i}>
+        <div><strong>{c.from?`${c.from} → ${c.to}`:c.to}</strong>{c.bulk&&<span className="muted small"> · lab update</span>}</div>
+        <div className="muted small">{when(c.at)}{c.by?` · ${c.by}`:''}{c.role?` (${c.role})`:''}</div>
+        {c.remarks&&<div className="timeline-remarks">{c.remarks}</div>}
+      </li>)}</ol>
+      {data.developers.length>0&&<><h3>Developers</h3><ul className="plain-list">{data.developers.map((d,i)=><li key={i}>{d.name}{d.team?` (${d.team})`:''} · from {d.from}{d.to?` to ${d.to}`:' · now'}</li>)}</ul></>}
+      {data.plans.length>0&&<><h3>Planned years</h3><ul className="plain-list">{data.plans.map((p,i)=><li key={i}>{p.fy}{p.current?' · current':''}{p.reason?` · ${p.reason}`:''}</li>)}</ul></>}
+    </>}
+  </Dialog>;
+}
+
+function useStatusSave(run,onSaved){
+  return async(experiment,{to,remarks,hostedUrl},label)=>{
+    const result=await run('setDevStatus',[{experimentId:experiment.id,toStatus:to,remarks,hostedUrl:to==='hosted'?hostedUrl:'',revision:experiment.revision}]);
+    if(result)onSaved(`${experiment.id} is now ${label(to)}.`);
+    return result;
+  };
+}
+
+export function MyExperiments({development,revision,onError,busy,run,onSaved}){
+  const {data,loading}=useResource('getDevWork',[],revision,onError);
+  const [editing,setEditing]=useState(null),[history,setHistory]=useState(null),[state,setState]=useViewState('devWork:state','');
+  const save=useStatusSave(run,onSaved);
+  const label=code=>data?.statuses.find(s=>s.code===code)?.label||code;
+  const list=data?.experiments||[];
+  const cards=[['active','In progress',e=>['planned','under_development','changes_required'].includes(e.status),'peach'],['under_review','Under Review',e=>e.status==='under_review','peach'],
+    ['done','Approved or Hosted',e=>['approved','hosted'].includes(e.status),'mint'],['parked','Deferred or Shelved',e=>['deferred','shelved'].includes(e.status),'red']];
+  const filter=cards.find(c=>c[0]===state)?.[2];
+  const columns=[
+    {key:'id',label:'Experiment ID'},{key:'title',label:'Experiment'},
+    {key:'lab',label:'Lab',render:e=><>{e.lab}<br/><span className="muted small">{e.proposalId}</span></>},
+    {key:'plannedFy',label:'Year'},
+    {key:'status',label:'Status',render:e=><StatusPill code={e.status} label={e.statusLabel}/>,sort:e=>data.statuses.findIndex(s=>s.code===e.status)},
+    {key:'changedAt',label:'Last change',render:e=>when(e.changedAt)},
+    {key:'actions',label:'Actions',sortable:false,render:e=><div className="row-actions">
+      <button className="view-action" disabled={busy} onClick={()=>setEditing(e)}>Update</button>
+      <button className="view-action" disabled={busy} onClick={()=>setHistory(e.id)}>History</button></div>}
+  ];
+  return <section id="myExperimentsPage">
+    {data&&<Cards items={cards.map(([key,label,test,color])=>({key,label,color,count:list.filter(test).length}))} selected={state} onSelect={key=>setState(state===key?'':key)}/>}
+    <section className="card proposal-region"><div className="proposal-sticky-tools"><h2>My Experiments</h2>
+      <p className="muted small">Move your experiments forward as work progresses. Only an Admin marks an experiment Approved or Hosted.</p></div>
+      {loading?<p role="status">Loading experiments…</p>:data&&(list.length?<Table label="My experiments" id="myExperimentsTable" columns={columns} rows={filter?list.filter(filter):list}/>
+        :<p className="muted" id="noExperiments">No experiments are assigned to you yet. Your PIC assigns them.</p>)}
+    </section>
+    {editing&&<StatusDialog experiment={editing} workflow={data} busy={busy} onClose={()=>setEditing(null)} onSave={async values=>{if(await save(editing,values,label))setEditing(null);}}/>}
+    {history&&<HistoryDialog experimentId={history} revision={revision} onError={onError} onClose={()=>setHistory(null)}/>}
+  </section>;
+}
+
+// On a lab's page: every experiment in development, one at a time or several at once.
+export function LabProgress({data,revision,onError,busy,run,onSaved}){
+  const working=data.experiments.filter(e=>e.status&&!e.withdrawn);
+  const [selected,setSelected]=useState([]),[target,setTarget]=useState(''),[remarks,setRemarks]=useState(''),[preview,setPreview]=useState(false);
+  const [editing,setEditing]=useState(null),[history,setHistory]=useState(null);
+  const save=useStatusSave(run,onSaved);
+  useEffect(()=>{setSelected([]);setPreview(false);},[data]);
+  if(!working.length)return null;
+  const label=code=>data.statuses.find(s=>s.code===code)?.label||code;
+  const targets=[...new Set(working.filter(e=>selected.includes(e.id)).flatMap(e=>data.transitions[e.status]||[]))]
+    .sort((a,b)=>data.statuses.findIndex(s=>s.code===a)-data.statuses.findIndex(s=>s.code===b));
+  const chosen=working.filter(e=>selected.includes(e.id));
+  const movable=chosen.filter(e=>(data.transitions[e.status]||[]).includes(target)),blocked=chosen.filter(e=>!movable.includes(e));
+  const needsReason=data.statuses.find(s=>s.code===target)?.requiresReason;
+  const toggle=(id,on)=>setSelected(list=>on?[...list,id]:list.filter(x=>x!==id));
+  async function bulk(){
+    const result=await run('bulkDevStatus',[{proposalId:data.lab.id,experimentIds:movable.map(e=>e.id),toStatus:target,remarks}]);
+    setPreview(false);
+    if(result){setTarget('');setRemarks('');onSaved(`${result.count} experiment${result.count===1?'':'s'} of ${data.lab.id} moved to ${label(target)}.`);}
+  }
+  return <section className="card" id="labProgress"><h2>Progress</h2>
+    <div className="table-wrap"><table aria-label="Experiment progress" className="progress-table"><thead><tr>
+      <th><input type="checkbox" aria-label="Select all experiments" checked={selected.length===working.length} onChange={e=>setSelected(e.target.checked?working.map(x=>x.id):[])}/></th>
+      <th>Experiment</th><th>Year</th><th>Status</th><th>Developer</th><th>Last change</th><th>Actions</th></tr></thead>
+      <tbody>{working.map(e=><tr key={e.id} className={selected.includes(e.id)?'changed-row':''}>
+        <td><input type="checkbox" aria-label={`Select ${e.id}`} checked={selected.includes(e.id)} onChange={ev=>toggle(e.id,ev.target.checked)}/></td>
+        <td>{e.id}<br/><span className="muted small">{e.title}</span></td><td>{e.plannedFy}</td>
+        <td><StatusPill code={e.status} label={e.statusLabel}/>{e.hostedUrl&&<><br/><a className="link small" href={e.hostedUrl} target="_blank" rel="noopener noreferrer">Hosted link</a></>}</td>
+        <td>{e.developer||<span className="muted">—</span>}</td><td className="small">{when(e.changedAt)}</td>
+        <td><div className="row-actions"><button className="view-action" disabled={busy} onClick={()=>setEditing(e)}>Update</button><button className="view-action" disabled={busy} onClick={()=>setHistory(e.id)}>History</button></div></td>
+      </tr>)}</tbody></table></div>
+    <div className="admin-toolbar bulk-toolbar">
+      <span className="muted">{selected.length} selected</span>
+      <label>Move selected to<select id="bulkTarget" aria-label="Move selected to" value={target} disabled={busy||!targets.length} onChange={e=>setTarget(e.target.value)}><option value="">{selected.length?'Choose a status':'Select experiments first'}</option>{targets.map(code=><option key={code} value={code}>{label(code)}</option>)}</select></label>
+      <div className="toolbar-buttons"><button id="bulkPreviewBtn" className="compact" disabled={busy||!target||!movable.length} onClick={()=>setPreview(true)}>Review the update</button></div>
+    </div>
+    {preview&&<Dialog id="bulkDialog" title={`Move ${movable.length} experiment${movable.length===1?'':'s'} to ${label(target)}?`} onClose={()=>setPreview(false)} showClose={false}>
+      <ul className="plain-list">{movable.map(e=><li key={e.id}>{e.id} · {e.title}: {e.statusLabel} → {label(target)}</li>)}</ul>
+      {blocked.length>0&&<p className="warning-text">Not included, because they cannot move to {label(target)} from where they are: {blocked.map(e=>`${e.id} (${e.statusLabel})`).join(', ')}.</p>}
+      <label className="admin-form">{needsReason?'Reason (required)':'Remarks (optional)'}<textarea id="bulkRemarks" maxLength={2000} value={remarks} onChange={e=>setRemarks(e.target.value)}/></label>
+      <div className="actions"><button className="secondary compact" onClick={()=>setPreview(false)}>Cancel</button><button id="confirmBulkBtn" className="compact" disabled={busy||(needsReason&&!remarks.trim())} onClick={bulk}>Update {movable.length}</button></div>
+    </Dialog>}
+    {editing&&<StatusDialog experiment={editing} workflow={data} busy={busy} onClose={()=>setEditing(null)} onSave={async values=>{if(await save(editing,values,label))setEditing(null);}}/>}
+    {history&&<HistoryDialog experimentId={history} revision={revision} onError={onError} onClose={()=>setHistory(null)}/>}
   </section>;
 }

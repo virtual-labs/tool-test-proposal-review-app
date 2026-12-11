@@ -47,6 +47,19 @@ const server=await createPortalServer(handler,{beforeRequest:async(req,res)=>{
       insert into core.experiments (proposal_id, title, display_order) values
         ('A_P1', 'Ohm law', 1), ('A_P1', 'Kirchhoff laws', 2), ('A_P1', 'Thevenin theorem', 3), ('A_P2', 'Diodes', 1);
       insert into review.selections (proposal_id, decision) values ('A_P1', 'selected');`);
+    // ...and A_P1's plan approved for 2026-27, with the assistant developing EXP-0001 and EXP-0002.
+    if(option('development')&&option('planned'))await data.sql(`
+      insert into development.plans (proposal_id, scope, status, created_by, submitted_by, submitted_at, reviewed_at)
+        select 'A_P1', 'whole_lab', 'approved', user_id, user_id, now(), now() from core.users where email = 'ldc@example.com';
+      insert into development.plan_items (plan_id, experiment_id, planned_fy)
+        select p.plan_id, e.experiment_id, '2026-27' from development.plans p join core.experiments e on e.proposal_id = p.proposal_id;
+      insert into development.experiment_progress (experiment_id, current_status)
+        select experiment_id, 'planned' from core.experiments where proposal_id = 'A_P1';
+      insert into development.status_history (experiment_id, to_status, remarks)
+        select experiment_id, 'planned', 'Planned for 2026-27' from core.experiments where proposal_id = 'A_P1';
+      insert into development.developer_assignments (experiment_id, developer_user_id, assigned_by)
+        select e.experiment_id, d.user_id, a.user_id from core.experiments e, core.users d, core.users a
+         where e.experiment_id in ('EXP-0001', 'EXP-0002') and d.email = 'assistant@example.com' and a.email = 'admin@example.com';`);
     res.end('reset');return true;
   }
   if(url.pathname==='/__test/clear-limits'&&req.method==='POST'){

@@ -186,3 +186,76 @@ test('developers are assigned to planned experiments of their own institute, kee
   await call('assignDevDeveloper', { experimentId: ohm, userId: other }, ADMIN);
   assert.equal((await call('getDevLab', { proposalId: 'A_P1' })).experiments[0].developer, 'Other Dev');
 });
+
+async function inDevelopment(call) {
+  await call('setDevApprovalRequired', { required: false }, ADMIN);
+  const lab = await call('getDevLab', { proposalId: 'A_P1' });
+  const plan = await call('saveDevPlan', { proposalId: 'A_P1', scope: 'whole_lab', items: lab.experiments.map(e => ({ experimentId: e.id, fy: '2026-27' })) });
+  await call('submitDevPlan', { planId: plan.planId, revision: plan.revision });
+  const dev = (await call('addDevDeveloper', { email: 'dev@example.com', name: 'New Dev' })).id;
+  return { ids: lab.experiments.map(e => e.id), dev };
+}
+const DEV = { email: 'dev@example.com', activeRole: 'Lab Developer', expiresAt: hour };
+
+test('a Lab Developer signs in once the module is released, and sees only their experiments', async () => {
+  const { call, database, portal } = await setup({ enabled: false });
+  await database.sql(`update core.modules set is_enabled = true where module_code = 'development'`);
+  const { ids, dev } = await inDevelopment(call);
+  await database.sql(`update core.modules set is_enabled = false where module_code = 'development'`);
+  assert.equal(await database.registeredUser('dev@example.com'), null);
+  await database.sql(`update core.modules set is_enabled = true where module_code = 'development'`);
+  assert.deepEqual(await database.registeredUser('dev@example.com'), { primaryRole: 'Lab Developer' });
+  const start = await portal.execute('getInitialData', ['cookie'], DEV);
+  assert.deepEqual([start.user.name, start.user.role, start.user.roles, start.user.institute, start.development.role], ['New Dev', 'Lab Developer', ['Lab Developer'], 'IIT', 'lab_developer']);
+  await rejects(portal.execute('getAdminData', ['cookie', {}], DEV), 403);
+  await rejects(call('getDevLabs', undefined, DEV), 403);
+  assert.deepEqual((await call('getDevWork', undefined, DEV)).experiments, []);
+  await call('assignDevDeveloper', { experimentId: ids[0], userId: dev });
+  const work = await call('getDevWork', undefined, DEV);
+  assert.deepEqual(work.experiments.map(e => [e.id, e.statusLabel, e.plannedFy]), [[ids[0], 'Planned', '2026-27']]);
+  assert.deepEqual(work.transitions.planned, ['under_development']);
+  // A reviewer who also develops can switch to that role.
+  await call('addDevDeveloper', { email: 'assistant@example.com' });
+  assert.ok((await portal.execute('getInitialData', ['cookie'], { email: 'assistant@example.com', activeRole: 'Assistant Reviewer', expiresAt: hour })).user.roles.includes('Lab Developer'));
+  assert.deepEqual(await database.actingRoles('assistant@example.com'), ['Assistant Reviewer', 'Lab Developer']);
+});
+
+test('progress: a developer moves work to review, the Admin approves and hosts, the history shows each step', async () => {
+  const { call } = await setup();
+  const { ids, dev } = await inDevelopment(call);
+  await call('assignDevDeveloper', { experimentId: ids[0], userId: dev, team: 'A' });
+  let mine = (await call('getDevWork', undefined, DEV)).experiments[0];
+  await call('setDevStatus', { experimentId: ids[0], toStatus: 'under_development', remarks: 'Started', revision: mine.revision }, DEV);
+  await rejects(call('setDevStatus', { experimentId: ids[0], toStatus: 'under_review', revision: mine.revision }, DEV), 409);
+  mine = (await call('getDevWork', undefined, DEV)).experiments[0];
+  await call('setDevStatus', { experimentId: ids[0], toStatus: 'under_review', revision: mine.revision }, DEV);
+  await rejects(call('setDevStatus', { experimentId: ids[0], toStatus: 'approved' }, DEV), 400, /by a Lab Developer/);
+  await rejects(call('setDevStatus', { experimentId: ids[1], toStatus: 'under_development' }, DEV), 403);
+  await call('setDevStatus', { experimentId: ids[0], toStatus: 'approved' }, ADMIN);
+  await rejects(call('setDevStatus', { experimentId: ids[0], toStatus: 'hosted', hostedUrl: 'ftp://x' }, ADMIN), 400, /http/);
+  await call('setDevStatus', { experimentId: ids[0], toStatus: 'hosted', hostedUrl: 'https://vlab.co.in/ohm' }, ADMIN);
+  const history = await call('getDevHistory', { experimentId: ids[0] }, DEV);
+  assert.deepEqual(history.changes.map(c => [c.from, c.to, c.role]), [
+    ['Approved', 'Hosted', 'Admin'], ['Under Review', 'Approved', 'Admin'], ['Under Development', 'Under Review', 'Lab Developer'],
+    ['Planned', 'Under Development', 'Lab Developer'], ['', 'Planned', 'PIC']]);
+  assert.equal(history.changes[3].remarks, 'Started');
+  assert.deepEqual(history.developers.map(d => [d.name, d.team, d.to]), [['New Dev', 'A', '']]);
+  assert.deepEqual(history.plans.map(p => [p.fy, p.current]), [['2026-27', true]]);
+  await rejects(call('getDevHistory', { experimentId: ids[1] }, DEV), 400, /not available/);
+  const lab = await call('getDevLab', { proposalId: 'A_P1' });
+  assert.equal(lab.experiments[0].hostedUrl, 'https://vlab.co.in/ohm');
+  assert.equal(lab.lab.labStatus, 'partially_hosted');
+});
+
+test('a PIC updates several experiments of a lab at once; a reason is needed to defer', async () => {
+  const { call } = await setup();
+  const { ids } = await inDevelopment(call);
+  await rejects(call('bulkDevStatus', { proposalId: 'A_P1', experimentIds: ids, toStatus: 'deferred' }), 400, /reason/);
+  const result = await call('bulkDevStatus', { proposalId: 'A_P1', experimentIds: ids.slice(0, 2), toStatus: 'under_development', remarks: 'Kick-off' });
+  assert.equal(result.count, 2);
+  const lab = await call('getDevLab', { proposalId: 'A_P1' });
+  assert.deepEqual(lab.experiments.map(e => e.status), ['under_development', 'under_development', 'planned']);
+  assert.equal((await call('getDevHistory', { experimentId: ids[0] })).changes[0].bulk, true);
+  await rejects(call('bulkDevStatus', { proposalId: 'A_P1', experimentIds: ids, toStatus: 'under_review' }), 400, /Planned to Under Review/);
+  await rejects(call('bulkDevStatus', { proposalId: 'A_P1', experimentIds: ids, toStatus: 'under_development' }, DEV), 403);
+});

@@ -29,6 +29,14 @@ select ur.user_id, 'pic', 'development', false, null
    and not exists (select 1 from core.user_roles x where x.user_id = ur.user_id and x.role_code = 'pic'
                     and x.module_code = 'development' and x.revoked_at is null);
 
+-- Whether a module is switched on. Sign-in uses it before anyone is signed in, so it
+-- runs with its owner's rights; it reveals only this one switch.
+create function app.module_enabled(p_module text) returns boolean
+language sql stable security definer set search_path = pg_catalog as $$
+  select coalesce((select is_enabled from core.modules where module_code = p_module), false)
+$$;
+grant execute on function app.module_enabled(text) to portal_app;
+
 -- ---- Reference data -----------------------------------------------------------------
 
 create table development.statuses (

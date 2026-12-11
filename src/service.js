@@ -2,7 +2,7 @@ import { createDomain } from './domain.js';
 import { reviewPdf } from './pdf.js';
 import { PortalError } from './errors.js';
 import { ADMIN_READS, ADMIN_WRITES, adminAction } from './admin.js';
-import { DEVELOPMENT_READS, DEVELOPMENT_WRITES, developmentAction, developmentAccess } from './development.js';
+import { DEVELOPMENT_READS, DEVELOPMENT_WRITES, developmentAction, developmentAccess, developerInitialData } from './development.js';
 import { sendEmail } from './email.js';
 export const DATA_SHEETS=['Proposals','Users','Completed Reviews','Draft Reviews'];
 export const WRITE_ACTIONS=new Set(['saveReviewSharing','saveProposalSelections','saveDraft','submitToLdc','submitReview','autoRankProposals','saveRankJustification','saveRankings']);
@@ -23,6 +23,11 @@ export class Portal {
   async execute(action,args,session) {
     if(ADMIN_READS.has(action)||ADMIN_WRITES.has(action))return this.direct(adminAction,ADMIN_WRITES.has(action),action,args,session);
     if(DEVELOPMENT_READS.has(action)||DEVELOPMENT_WRITES.has(action))return this.direct(developmentAction,DEVELOPMENT_WRITES.has(action),action,args,session);
+    // A Lab Developer works only in Development Tracking.
+    if(session?.activeRole==='Lab Developer'){
+      if(action==='getInitialData')return developerInitialData(this.data,session);
+      throw new PortalError('This page is not available to a Lab Developer.',403);
+    }
     if(!READ_ACTIONS.has(action)&&!WRITE_ACTIONS.has(action))throw new PortalError('Invalid portal action.');
     if(args.length>2 || (args[1]!=null && (typeof args[1]!=='object'||Array.isArray(args[1]))) && WRITE_ACTIONS.has(action))throw new PortalError('Invalid action arguments.');
     const write=WRITE_ACTIONS.has(action),emails=[];
@@ -45,7 +50,11 @@ export class Portal {
     }
     if(action==='downloadReview')result=await reviewPdf(result);
     // Tells the app whether to show Development Tracking, and in which role.
-    if(action==='getInitialData'&&result)result.development=await developmentAccess(this.data,session);
+    if(action==='getInitialData'&&result){
+      result.development=await developmentAccess(this.data,session);
+      // Someone who also develops labs can switch to that role.
+      if(result.user&&this.data.actingRoles&&(await this.data.actingRoles(session.email)).includes('Lab Developer'))result.user.roles=[...result.user.roles,'Lab Developer'];
+    }
     if(emails.length && result && !result.alreadySaved) {
       result.emailSent=false;result.emailSkipped=!this.settings.mailRelayUrl;
       if(this.settings.mailRelayUrl && this.settings.mailRelaySecret) {
