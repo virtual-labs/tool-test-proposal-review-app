@@ -36,6 +36,17 @@ const server=await createPortalServer(handler,{beforeRequest:async(req,res)=>{
     if(option('many'))for(let i=3;i<=40;i++){const row=[...proposals[1]];row[col('Proposal ID')]='A_P'+i;proposals.push(row);}
     if(option('picSummary'))tables=picSummaryTables();
     await data.load(tables);
+    // Development Tracking: A_P1 selected with three experiments, the module switched on,
+    // the IIT PIC working in both modules and the assistant a Lab Developer.
+    if(option('development'))await data.sql(`
+      update core.modules set is_enabled = true where module_code = 'development';
+      insert into core.user_roles (user_id, role_code, module_code)
+        select user_id, 'pic', 'development' from core.users where email = 'ldc@example.com';
+      insert into core.user_roles (user_id, role_code, module_code)
+        select user_id, 'lab_developer', 'development' from core.users where email = 'assistant@example.com';
+      insert into core.experiments (proposal_id, title, display_order) values
+        ('A_P1', 'Ohm law', 1), ('A_P1', 'Kirchhoff laws', 2), ('A_P1', 'Thevenin theorem', 3), ('A_P2', 'Diodes', 1);
+      insert into review.selections (proposal_id, decision) values ('A_P1', 'selected');`);
     res.end('reset');return true;
   }
   if(url.pathname==='/__test/clear-limits'&&req.method==='POST'){

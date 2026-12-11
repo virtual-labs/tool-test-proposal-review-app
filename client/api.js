@@ -1,4 +1,4 @@
-const READS=new Set(['getSummaryData','getInitialData','getAdminData','getAdminUsers','getAdminProposals','getAdminRankings','getRankingData','getManagedUsers','getAssignments','getExperiments','session']);
+const READS=new Set(['getSummaryData','getInitialData','getAdminData','getAdminUsers','getAdminProposals','getAdminRankings','getRankingData','getManagedUsers','getAssignments','getExperiments','getDevLabs','getDevLab','session']);
 export async function rpc(action,...args) {
   for(let attempt=0;attempt<(READS.has(action)?2:1);attempt++) {
     let response;

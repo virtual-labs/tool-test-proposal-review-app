@@ -20,6 +20,15 @@ create schema if not exists development;
 revoke all on schema development from public;
 grant usage on schema development to portal_app;
 
+-- A PIC works in both Proposal Review and Development Tracking: every current PIC gets
+-- the Development Tracking PIC role too. (Manage Users keeps the two in step from now on.)
+insert into core.user_roles (user_id, role_code, module_code, is_primary, granted_by)
+select ur.user_id, 'pic', 'development', false, null
+  from core.user_roles ur
+ where ur.role_code = 'pic' and ur.module_code = 'review' and ur.revoked_at is null
+   and not exists (select 1 from core.user_roles x where x.user_id = ur.user_id and x.role_code = 'pic'
+                    and x.module_code = 'development' and x.revoked_at is null);
+
 -- ---- Reference data -----------------------------------------------------------------
 
 create table development.statuses (

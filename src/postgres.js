@@ -43,6 +43,7 @@ const QUERIES = {
                  (select ur.role_code from core.user_roles ur
                    where ur.user_id = u.user_id and ur.revoked_at is null and not ur.is_primary
                      and ur.role_code in ('admin', 'pic', 'ldc', 'assistant_reviewer')
+                     and (ur.module_code is null or ur.module_code = 'review')
                    order by ur.granted_at, ur.user_role_id limit 1) as secondary_role
             from core.users u
             left join core.institutes i on i.institute_id = u.institute_id
