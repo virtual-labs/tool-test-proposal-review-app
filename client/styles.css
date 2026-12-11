@@ -361,3 +361,14 @@ button.danger-text { color:var(--vl-destructive-on); }
 .plain-list { padding-left:20px; }
 #historyDialog h3 { margin:16px 0 4px; font-size:16px; }
 #statusDialog textarea, #bulkDialog textarea { min-height:90px; }
+.dev-filters label { min-width:150px; }
+.report-tabs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+.report-tabs button { margin:0; flex:none; min-width:0; }
+.report-tabs button { background:var(--vl-surface); color:var(--vl-text); border:1px solid var(--vl-border-input); }
+.report-tabs button.active-tab { background:var(--vl-navy, #1C2B40); color:#fff; border-color:var(--vl-navy, #1C2B40); }
+.planned-hosted .bar-cell { min-width:220px; text-align:left; }
+.progress-bar { display:inline-block; vertical-align:middle; width:160px; height:12px; border-radius:6px; background:var(--vl-border); overflow:hidden; margin-right:8px; }
+.progress-bar span { display:block; height:100%; background:var(--vl-success-text, #176335); }
+.dev-report-table td { white-space:nowrap; padding:10px 6px; }
+.dev-report-table th { padding:10px 6px; }
+.dev-report-table th .sort-column { white-space:normal; }

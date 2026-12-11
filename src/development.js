@@ -4,7 +4,7 @@
 // shapes the data for the screens and turns database refusals into clear messages.
 import { PortalError } from './errors.js';
 
-export const DEVELOPMENT_READS = new Set(['getDevLabs', 'getDevLab', 'getDevApprovals', 'getDevDevelopers', 'getDevWork', 'getDevHistory']);
+export const DEVELOPMENT_READS = new Set(['getDevLabs', 'getDevLab', 'getDevApprovals', 'getDevDevelopers', 'getDevWork', 'getDevHistory', 'getDevDashboard']);
 export const DEVELOPMENT_WRITES = new Set(['saveDevPlan', 'submitDevPlan', 'discardDevPlan',
   'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride',
   'addDevDeveloper', 'removeDevDeveloper', 'assignDevDeveloper', 'setDevStatus', 'bulkDevStatus']);
@@ -238,6 +238,45 @@ async function revokeDevOverride(client, input) {
   return { success: true };
 }
 
+// ---- Dashboard ----------------------------------------------------------------------------
+
+// Every experiment in development and every eligible lab the user may see. The page
+// counts, filters and exports in the browser, so a change of filter needs no new request.
+async function getDevDashboard(client) {
+  const { rows: experiments } = await client.query(`
+    select o.experiment_id, o.title, o.proposal_id, o.lab_name, o.set_code, o.institute, o.domain, o.planned_fy, o.planned_start_date,
+           o.current_status, o.status_label, o.status_changed_at, o.actual_start_date, o.submitted_for_review_date, o.approved_date,
+           o.hosted_date, o.hosted_url, o.developer_name, o.team_name,
+           case when o.current_status in ('deferred', 'shelved') then
+             (select h.remarks from development.status_history h where h.experiment_id = o.experiment_id order by h.changed_at desc, h.history_id desc limit 1)
+           end as reason
+      from development.experiment_overview o
+     where o.current_status is not null and not o.withdrawn
+     order by o.proposal_id, o.display_order`);
+  const { rows: labs } = await client.query(`
+    select lp.proposal_id, pr.lab_name, pr.set_code, i.code as institute, d.name as domain, lp.lab_status, lp.experiments, lp.in_development,
+           lp.hosted, lp.eligible
+      from development.lab_progress lp
+      join core.proposals pr on pr.proposal_id = lp.proposal_id
+      join core.institutes i on i.institute_id = pr.institute_id
+      join core.domains d on d.domain_id = pr.domain_id
+     where lp.eligible or lp.in_development > 0
+     order by pr.list_order`);
+  const { rows: statuses } = await client.query('select status_code, label from development.statuses order by sort_order');
+  const { rows: years } = await client.query('select fy_code from development.financial_years order by fy_code');
+  return {
+    statuses: statuses.map(st => ({ code: st.status_code, label: st.label })),
+    years: years.map(y => y.fy_code),
+    experiments: experiments.map(e => ({ id: e.experiment_id, title: e.title, proposalId: e.proposal_id, lab: e.lab_name, set: e.set_code,
+      institute: e.institute, domain: e.domain, fy: e.planned_fy || '', plannedStart: day(e.planned_start_date), status: e.current_status,
+      statusLabel: e.status_label, changedAt: iso(e.status_changed_at), started: day(e.actual_start_date), submitted: day(e.submitted_for_review_date),
+      approved: day(e.approved_date), hosted: day(e.hosted_date), hostedUrl: e.hosted_url || '', developer: e.developer_name || '', team: e.team_name || '',
+      reason: e.reason || '' })),
+    labs: labs.map(l => ({ id: l.proposal_id, name: l.lab_name, set: l.set_code, institute: l.institute, domain: l.domain, labStatus: l.lab_status,
+      experiments: Number(l.experiments), inDevelopment: Number(l.in_development), hosted: Number(l.hosted) }))
+  };
+}
+
 // ---- Progress -----------------------------------------------------------------------------
 
 // The statuses, and the moves the acting role may make from each one.
@@ -352,7 +391,7 @@ async function assignDevDeveloper(client, input) {
   return { success: true };
 }
 
-const HANDLERS = { getDevWork, getDevHistory, setDevStatus, bulkDevStatus, getDevDevelopers, addDevDeveloper, removeDevDeveloper, assignDevDeveloper, getDevLabs, getDevLab, saveDevPlan, submitDevPlan, discardDevPlan,
+const HANDLERS = { getDevDashboard, getDevWork, getDevHistory, setDevStatus, bulkDevStatus, getDevDevelopers, addDevDeveloper, removeDevDeveloper, assignDevDeveloper, getDevLabs, getDevLab, saveDevPlan, submitDevPlan, discardDevPlan,
   getDevApprovals, reviewDevPlan, setDevApprovalRequired, grantDevOverride, revokeDevOverride };
 
 export async function developmentAction(data, action, args, session) {

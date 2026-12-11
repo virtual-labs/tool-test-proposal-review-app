@@ -6,6 +6,7 @@ import {useResource} from '../hooks.js';
 import {useViewState} from '../view-state.js';
 import {Cards,Table} from './Common.jsx';
 import {Dialog} from './Dialog.jsx';
+import {workbook,download} from '../xlsx.js';
 
 export const LAB_STATUS={not_planned:'Not planned',planned:'Planned',under_development:'Under Development',partially_hosted:'Partially Hosted',hosted:'Hosted',deferred:'Deferred',shelved:'Shelved'};
 const LAB_STATUS_COLOR={not_planned:'',planned:'peach',under_development:'peach',partially_hosted:'mint',hosted:'mint',deferred:'pink',shelved:'pink'};
@@ -483,5 +484,99 @@ export function LabProgress({data,revision,onError,busy,run,onSaved}){
     </Dialog>}
     {editing&&<StatusDialog experiment={editing} workflow={data} busy={busy} onClose={()=>setEditing(null)} onSave={async values=>{if(await save(editing,values,label))setEditing(null);}}/>}
     {history&&<HistoryDialog experimentId={history} revision={revision} onError={onError} onClose={()=>setHistory(null)}/>}
+  </section>;
+}
+
+// ---- Development Dashboard ----------------------------------------------------------------
+
+const PROGRESS_GROUPS=[['planned','Planned'],['under_development','Under Development'],['under_review','Under Review'],['changes_required','Changes Required'],['approved','Approved'],['hosted','Hosted'],['deferred','Deferred'],['shelved','Shelved']];
+const pct=(a,b)=>b?Math.round(a*100/b):0;
+
+// Counts per status for a list of experiments, with a total and the share hosted.
+function tally(list){
+  const counts=Object.fromEntries(PROGRESS_GROUPS.map(([code])=>[code,0]));
+  for(const e of list)counts[e.status]=(counts[e.status]||0)+1;
+  const included=list.length-counts.deferred-counts.shelved;
+  return {...counts,total:list.length,included,hostedPct:pct(counts.hosted,included)};
+}
+function groupBy(list,key){const map=new Map();for(const e of list){const k=key(e);if(!map.has(k))map.set(k,[]);map.get(k).push(e);}return [...map.entries()].sort((a,b)=>byText(a[0],b[0]));}
+
+const REPORTS=[['institute','By institute'],['domain','By domain'],['lab','By lab'],['fy','By financial year']];
+
+export function DevDashboard({development,revision,onError,busy}){
+  const {data,loading}=useResource('getDevDashboard',[],revision,onError);
+  const admin=development.role==='admin';
+  const [filters,setFilters]=useViewState('devDashboard:filters',{fy:'',institute:'',domain:'',set:'',status:'',query:''});
+  const [report,setReport]=useViewState('devDashboard:report',admin?'institute':'lab');
+  const set=(key,value)=>setFilters({...filters,[key]:value});
+  const all=data?.experiments||[];
+  const options=key=>[...new Set(all.map(e=>e[key]).filter(Boolean))].sort(byText);
+  const base=all.filter(e=>(!filters.fy||e.fy===filters.fy)&&(!filters.institute||e.institute===filters.institute)&&(!filters.domain||e.domain===filters.domain)
+    &&(!filters.set||e.set===filters.set)&&(!filters.query||[e.proposalId,e.lab,e.id,e.title].some(v=>v.toLowerCase().includes(filters.query.toLowerCase()))));
+  const shown=filters.status?base.filter(e=>e.status===filters.status):base;
+  const totals=tally(base);
+  const labs=(data?.labs||[]).filter(l=>(!filters.institute||l.institute===filters.institute)&&(!filters.domain||l.domain===filters.domain)&&(!filters.set||l.set===filters.set)
+    &&(!filters.query||[l.id,l.name].some(v=>v.toLowerCase().includes(filters.query.toLowerCase()))));
+  const reportKey={institute:e=>e.institute,domain:e=>e.domain,lab:e=>`${e.proposalId}\u0000${e.lab}`,fy:e=>e.fy||'—'}[report];
+  const reportRows=groupBy(shown,reportKey).map(([key,list])=>{const [id,lab]=key.split('\u0000');return {id:key,name:report==='lab'?lab:key,proposalId:report==='lab'?id:'',...tally(list),
+    labStatus:report==='lab'?data.labs.find(l=>l.id===id)?.labStatus:''};});
+  const parked=shown.filter(e=>['deferred','shelved'].includes(e.status));
+  const years=groupBy(base,e=>e.fy||'—').map(([fy,list])=>({fy,...tally(list)}));
+  const countColumns=[...PROGRESS_GROUPS.map(([code,label])=>({key:code,label})),{key:'total',label:'Total'},{key:'hostedPct',label:'% Hosted',render:r=>`${r.hostedPct}%`}];
+  function exportExcel(){
+    const header=['Experiment ID','Experiment','Proposal ID','Lab','Set','Institute','Domain','Financial Year','Planned Start','Status','Developer','Team','Started','Sent for Review','Approved','Hosted','Hosted Link','Last Change','Reason (Deferred/Shelved)'];
+    const countHeader=PROGRESS_GROUPS.map(([,label])=>label).concat(['Total','% Hosted']);
+    const countRow=r=>PROGRESS_GROUPS.map(([code])=>r[code]).concat([r.total,r.hostedPct]);
+    const byKey=key=>[[{institute:'Institute',domain:'Domain',fy:'Financial Year'}[key],...countHeader],...groupBy(shown,{institute:e=>e.institute,domain:e=>e.domain,fy:e=>e.fy||'—'}[key]).map(([k,list])=>[k,...countRow(tally(list))])];
+    const blob=workbook([
+      {name:'Experiments',rows:[header,...shown.map(e=>[e.id,e.title,e.proposalId,e.lab,e.set,e.institute,e.domain,e.fy,e.plannedStart,e.statusLabel,e.developer,e.team,e.started,e.submitted,e.approved,e.hosted,e.hostedUrl,e.changedAt?new Date(e.changedAt).toLocaleString('en-IN'):'',e.reason])]},
+      {name:'Labs',rows:[['Proposal ID','Lab','Set','Institute','Domain','Lab Status',...countHeader],...groupBy(shown,e=>e.proposalId).map(([id,list])=>{const lab=data.labs.find(l=>l.id===id)||{};return [id,list[0].lab,list[0].set,list[0].institute,list[0].domain,LAB_STATUS[lab.labStatus]||'',...countRow(tally(list))];})]},
+      {name:'By Institute',rows:byKey('institute')},{name:'By Domain',rows:byKey('domain')},{name:'By Financial Year',rows:byKey('fy')},
+      {name:'Deferred and Shelved',rows:[['Experiment ID','Experiment','Proposal ID','Lab','Institute','Financial Year','Status','Reason','Since'],...parked.map(e=>[e.id,e.title,e.proposalId,e.lab,e.institute,e.fy,e.statusLabel,e.reason,e.changedAt?new Date(e.changedAt).toLocaleDateString('en-IN'):''])]}
+    ]);
+    download(blob,`development-dashboard-${new Date().toISOString().slice(0,10)}.xlsx`);
+  }
+  if(loading||!data)return <section id="devDashboardPage"><DevelopmentNotice development={development}/><p role="status">Loading the dashboard…</p></section>;
+  return <section id="devDashboardPage">
+    <DevelopmentNotice development={development}/>
+    <section className="card"><h2>Development Dashboard</h2>
+      <div className="admin-toolbar dev-filters">
+        <label>Financial Year<select aria-label="Financial Year" value={filters.fy} onChange={e=>set('fy',e.target.value)}><option value="">All years</option>{data.years.map(y=><option key={y}>{y}</option>)}</select></label>
+        {admin&&<label>Institute<select aria-label="Institute" value={filters.institute} onChange={e=>set('institute',e.target.value)}><option value="">All institutes</option>{options('institute').map(v=><option key={v}>{v}</option>)}</select></label>}
+        <label>Domain<select aria-label="Domain" value={filters.domain} onChange={e=>set('domain',e.target.value)}><option value="">All domains</option>{options('domain').map(v=><option key={v}>{v}</option>)}</select></label>
+        <label>Set<select aria-label="Set" value={filters.set} onChange={e=>set('set',e.target.value)}><option value="">All sets</option>{options('set').map(v=><option key={v}>{v}</option>)}</select></label>
+        <label>Status<select aria-label="Status" value={filters.status} onChange={e=>set('status',e.target.value)}><option value="">All statuses</option>{data.statuses.map(s=><option key={s.code} value={s.code}>{s.label}</option>)}</select></label>
+        <label className="admin-search">Lab or experiment<input type="search" value={filters.query} placeholder="Proposal ID, lab or EXP ID" onChange={e=>set('query',e.target.value)}/></label>
+        <div className="toolbar-buttons"><button className="secondary compact" disabled={busy} onClick={()=>setFilters({fy:'',institute:'',domain:'',set:'',status:'',query:''})}>Clear filters</button>
+          <button id="exportDevBtn" className="compact" disabled={busy||!shown.length} onClick={exportExcel}>Export to Excel</button></div>
+      </div>
+      <p className="muted small" id="devSummary">{base.length} experiment{base.length===1?'':'s'} in {new Set(base.map(e=>e.proposalId)).size} lab{new Set(base.map(e=>e.proposalId)).size===1?'':'s'} · {totals.hosted} hosted ({totals.hostedPct}% of those not deferred or shelved) · {labs.filter(l=>l.inDevelopment===0).length} eligible lab{labs.filter(l=>l.inDevelopment===0).length===1?'':'s'} not planned yet</p>
+    </section>
+    <div id="devStatusCards"><Cards items={PROGRESS_GROUPS.map(([code,label])=>({key:code,label,count:totals[code],color:['hosted','approved'].includes(code)?'mint':['deferred','shelved','changes_required'].includes(code)?'red':'peach'}))} selected={filters.status} onSelect={key=>set('status',filters.status===key?'':key)}/></div>
+    <section className="card"><h2>Planned versus hosted</h2>
+      {years.length?<div className="table-wrap"><table aria-label="Planned versus hosted" className="planned-hosted"><thead><tr><th>Financial Year</th><th>Planned</th><th>Hosted</th><th>Deferred or Shelved</th><th className="bar-cell">Hosted of planned</th></tr></thead>
+        <tbody>{years.map(y=><tr key={y.fy}><td>{y.fy}</td><td>{y.total}</td><td>{y.hosted}</td><td>{y.deferred+y.shelved}</td>
+          <td className="bar-cell"><div className="progress-bar" role="img" aria-label={`${y.hostedPct}% hosted`}><span style={{width:`${y.hostedPct}%`}}/></div><span className="small">{y.hostedPct}%</span></td></tr>)}</tbody></table></div>
+        :<p className="muted">Nothing is planned yet.</p>}
+      <p className="muted small">Planned counts every experiment with a plan in that year; the share hosted leaves out those deferred or shelved.</p>
+    </section>
+    <section className="card proposal-region"><div className="proposal-sticky-tools"><h2>Reports</h2>
+      <div className="report-tabs" role="tablist">{REPORTS.filter(([key])=>admin||key!=='institute').map(([key,label])=><button key={key} role="tab" aria-selected={report===key} className={`secondary compact${report===key?' active-tab':''}`} onClick={()=>setReport(key)}>{label}</button>)}</div></div>
+      <Table label={`Report ${REPORTS.find(r=>r[0]===report)[1]}`} id="devReportTable" className="dev-report-table" defaultSort={{key:'',direction:0}}
+        columns={[...(report==='lab'?[{key:'proposalId',label:'Proposal ID'},{key:'name',label:'Lab'},{key:'labStatus',label:'Lab Status',render:r=><Pill tone={LAB_STATUS_COLOR[r.labStatus]}>{LAB_STATUS[r.labStatus]}</Pill>}]
+          :[{key:'name',label:{institute:'Institute',domain:'Domain',fy:'Financial Year'}[report]}]),...countColumns]} rows={reportRows}/>
+    </section>
+    <section className="card"><h2>Deferred and shelved</h2>
+      {parked.length?<Table label="Deferred and shelved" id="parkedTable" stickyHeader={false} columns={[{key:'id',label:'Experiment',render:e=><>{e.id}<br/><span className="muted small">{e.title}</span></>},
+        {key:'lab',label:'Lab',render:e=><>{e.lab}<br/><span className="muted small">{e.proposalId} · {e.institute}</span></>},{key:'fy',label:'Year'},
+        {key:'statusLabel',label:'Status',render:e=><StatusPill code={e.status} label={e.statusLabel}/>},{key:'reason',label:'Reason'},{key:'changedAt',label:'Since',render:e=>shortDate(e.changedAt)}]} rows={parked}/>
+        :<p className="muted">No experiments are deferred or shelved{filters.fy||filters.institute||filters.domain||filters.set||filters.query?' for these filters':''}.</p>}
+    </section>
+    <section className="card proposal-region"><div className="proposal-sticky-tools"><h2>Experiments ({shown.length})</h2></div>
+      <Table label="Experiments in development" id="devExperimentsTable" columns={[{key:'id',label:'Experiment ID'},{key:'title',label:'Experiment'},
+        {key:'lab',label:'Lab',render:e=><>{e.lab}<br/><span className="muted small">{e.proposalId}</span></>},...(admin?[{key:'institute',label:'Institute'}]:[]),{key:'domain',label:'Domain'},
+        {key:'fy',label:'Year'},{key:'statusLabel',label:'Status',render:e=><StatusPill code={e.status} label={e.statusLabel}/>},{key:'developer',label:'Developer'},
+        {key:'changedAt',label:'Last change',render:e=>shortDate(e.changedAt)}]} rows={shown}/>
+    </section>
   </section>;
 }

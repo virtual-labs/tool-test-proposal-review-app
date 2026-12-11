@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {readFileSync} from 'node:fs';
 async function login(page,email){await page.request.post('/__test/clear-limits');await page.goto('/');await page.locator('#email').fill(email);await page.locator('#sendBtn').click();await expect(page.locator('#otpForm')).toBeVisible();const {code}=await(await page.request.get('/__test/mailbox?email='+encodeURIComponent(email))).json();await page.locator('#otp').fill(code);await page.locator('#verifyBtn').click();await expect(page.locator('#appNav')).toBeVisible();}
 
 test('a PIC plans chosen experiments of a selected lab and submits them for approval',async({page,request})=>{
@@ -132,4 +133,20 @@ test('a PIC moves several experiments at once after a preview that lists what ca
  await page.locator('#confirmBulkBtn').click();await expect(page.locator('#notice')).toContainText('2 experiments of A_P1 moved to Under Development');
  await expect(progress.locator('tr',{hasText:'EXP-0001'})).toContainText('Under Development');await expect(page.locator('#labPlanPage')).toContainText('Lab status: Under Development');
  await page.screenshot({path:'test-results/dev-lab-progress.png',fullPage:true});
+});
+
+test('the Development Dashboard counts, filters, reports and exports to Excel',async({page,request})=>{
+ await request.post('/__test/reset?development=true&planned=true');await login(page,'admin@example.com');
+ await page.locator('#devDashboardBtn').click();
+ await expect(page.locator('#devSummary')).toContainText('3 experiments in 1 lab');await expect(page.locator('#devSummary')).toContainText('0 hosted');
+ await expect(page.locator('#devStatusCards .stat').first()).toContainText('Planned3');
+ const report=page.locator('#devReportTable table');await expect(report).toContainText('IIT');
+ await page.getByRole('tab',{name:'By lab'}).click();await expect(report).toContainText('A_P1');await expect(report).toContainText('Planned');
+ await page.getByRole('combobox',{name:'Financial Year'}).selectOption('2027-28');await expect(page.locator('#devSummary')).toContainText('0 experiments');
+ await page.getByRole('button',{name:'Clear filters'}).click();await expect(page.locator('#devSummary')).toContainText('3 experiments');
+ await page.screenshot({path:'test-results/dev-dashboard.png',fullPage:true});
+ const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#exportDevBtn').click()]);
+ expect(download.suggestedFilename()).toMatch(/^development-dashboard-\d{4}-\d{2}-\d{2}\.xlsx$/);
+ const bytes=readFileSync(await download.path());expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+ expect(bytes.toString('utf8')).toContain('Deferred and Shelved');
 });

@@ -259,3 +259,18 @@ test('a PIC updates several experiments of a lab at once; a reason is needed to 
   await rejects(call('bulkDevStatus', { proposalId: 'A_P1', experimentIds: ids, toStatus: 'under_review' }), 400, /Planned to Under Review/);
   await rejects(call('bulkDevStatus', { proposalId: 'A_P1', experimentIds: ids, toStatus: 'under_development' }, DEV), 403);
 });
+
+test('the dashboard lists the experiments in development and the eligible labs, scoped to the PIC\'s institute', async () => {
+  const { call } = await setup();
+  const { ids } = await inDevelopment(call);
+  await call('setDevStatus', { experimentId: ids[2], toStatus: 'deferred', remarks: 'No developer' });
+  await call('grantDevOverride', { proposalId: 'A_P2', reason: 'Requested' }, ADMIN);
+  const mine = await call('getDevDashboard');
+  assert.deepEqual(mine.experiments.map(e => [e.id, e.status, e.fy, e.institute, e.reason]),
+    [[ids[0], 'planned', '2026-27', 'IIT', ''], [ids[1], 'planned', '2026-27', 'IIT', ''], [ids[2], 'deferred', '2026-27', 'IIT', 'No developer']]);
+  assert.deepEqual(mine.labs.map(l => [l.id, l.labStatus]), [['A_P1', 'planned']]);
+  assert.equal(mine.statuses.length, 8);
+  const all = await call('getDevDashboard', undefined, ADMIN);
+  assert.deepEqual(all.labs.map(l => [l.id, l.labStatus, l.inDevelopment]), [['A_P1', 'planned', 3], ['A_P2', 'not_planned', 0]]);
+  await rejects(call('getDevDashboard', undefined, DEV), 403);
+});
