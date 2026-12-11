@@ -9,6 +9,8 @@ import { SheetSnapshot } from './sheets.js';
 
 export const ROLE_CODES = Object.freeze({ Admin: 'admin', PIC: 'pic', LDC: 'ldc', 'Assistant Reviewer': 'assistant_reviewer' });
 const ROLE_LABELS = Object.fromEntries(Object.entries(ROLE_CODES).map(([label, code]) => [code, label]));
+// Every role a request can act in, Proposal Review's and the other modules'.
+export const ACTING_ROLE_CODES = Object.freeze({ ...ROLE_CODES, 'Lab Developer': 'lab_developer', 'Lab Reviewer': 'lab_reviewer' });
 const DRAFT_LABELS = { draft: 'Draft', assistant_draft: 'Assistant Draft', submitted_to_ldc: 'Submitted to LDC', submitted: 'Submitted', closed: 'Closed' };
 const DECISION_LABELS = { selected: 'Yes', on_hold: 'On Hold', not_selected: 'No' };
 const ORDER_LABELS = { manual: 'Manual', auto: 'Auto' };
@@ -311,7 +313,7 @@ export class PostgresData {
       await client.query(write ? 'begin' : 'begin read only');
       let user = null;
       if (principal?.email) user = (await client.query('select user_id, email, roles from app.login_user($1)', [principal.email])).rows[0] || null;
-      const role = ROLE_CODES[principal?.activeRole] || '';
+      const role = ACTING_ROLE_CODES[principal?.activeRole] || '';
       await client.query(`select set_config('app.user_id', $1, true), set_config('app.active_role', $2, true),
         set_config('app.request_id', $3, true)`, [user?.user_id || '', user?.roles.includes(role) ? role : '', randomUUID()]);
       const result = await callback(client, user);

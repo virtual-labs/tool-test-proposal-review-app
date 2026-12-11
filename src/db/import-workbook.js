@@ -409,7 +409,11 @@ export function buildImport(snapshot, { timeZone = 'Asia/Kolkata', newId = rando
 
 // Tables that hold imported data, children first. Reference rows (modules, roles,
 // review criteria) are part of the schema and are never removed.
-export const DATA_TABLES = ['review.review_shares', 'review.selections', 'review.rankings', 'review.drafts', 'review.review_ratings',
+// Development Tracking's own records are listed first: they refer to the imported
+// tables, and are always empty while a replace is still allowed.
+export const DATA_TABLES = ['development.status_history', 'development.bulk_actions', 'development.experiment_progress',
+  'development.developer_assignments', 'development.plan_items', 'development.plans', 'development.eligibility_overrides',
+  'review.review_shares', 'review.selections', 'review.rankings', 'review.drafts', 'review.review_ratings',
   'review.reviews', 'review.assignments', 'core.experiments', 'core.proposal_people', 'core.proposals', 'core.user_roles',
   'core.users', 'core.domains', 'core.institutes'];
 
