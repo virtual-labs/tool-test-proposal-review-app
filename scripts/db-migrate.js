@@ -50,7 +50,9 @@ export async function pendingMigrations(client) {
   const files = (await readdir(MIGRATIONS)).filter(name => /^\d{4}_[\w-]+\.sql$/.test(name)).sort();
   const result = [];
   for (const filename of files) {
-    const sql = await readFile(new URL(filename, MIGRATIONS), 'utf8');
+    // Git on Windows may check files out with CRLF line endings; the checksum is taken on LF
+    // so the same file gives the same checksum on every machine.
+    const sql = (await readFile(new URL(filename, MIGRATIONS), 'utf8')).replace(/\r\n/g, '\n');
     const checksum = createHash('sha256').update(sql).digest('hex');
     if (applied.has(filename)) {
       if (applied.get(filename) !== checksum) {

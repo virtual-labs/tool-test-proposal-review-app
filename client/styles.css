@@ -273,3 +273,55 @@ dialog textarea { min-height:180px; }
 .review-download-toolbar button:not(.selection-status-trigger) { background:var(--vl-secondary); color:var(--vl-secondary-on); border:0; }
 .review-download-toolbar button:not(.selection-status-trigger):hover { background:var(--vl-secondary-hover); }
 input[type="checkbox"], input[type="radio"] { width:auto; accent-color:var(--vl-primary); }
+
+/* ── Admin: Manage Users, Assignments, Experiments ───────────────────────── */
+.muted { color:var(--vl-text-muted); }
+.admin-toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px 16px; margin:8px 0; }
+.admin-toolbar label { display:flex; flex-direction:column; gap:4px; font-weight:600; min-width:180px; }
+.admin-toolbar .checkbox-label, .checkbox-label { flex-direction:row; align-items:center; gap:8px; font-weight:400; min-width:0; min-height:44px; }
+.checkbox-label input { width:18px; height:18px; margin:0; }
+.admin-toolbar > button { margin:0; }
+.admin-search input { min-width:220px; }
+.status-pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:13px; font-weight:600; background:var(--vl-tertiary-bg, #EEF2F6); color:var(--vl-text); white-space:nowrap; }
+.status-pill.active { background:var(--vl-card-mint); color:var(--vl-success-text); }
+.status-pill.removed { background:var(--vl-card-pink); color:var(--vl-error-text); }
+.status-pill.locked { background:var(--vl-card-mint); color:var(--vl-success-text); }
+.status-pill.changed { background:var(--vl-card-peach); color:#7A4A00; }
+.removed-row td { color:var(--vl-text-muted); }
+.changed-row td { background:#FFF9EE; }
+.row-actions { display:flex; gap:12px; flex-wrap:wrap; }
+.view-action.danger-link { color:var(--vl-destructive-on); }
+button.danger { background:var(--vl-destructive); color:var(--vl-destructive-on); border:1px solid var(--vl-destructive-border); }
+button.danger:hover:not(:disabled) { background:#FFDDE1; }
+.warning-text { background:var(--vl-card-peach); padding:8px 12px; border-radius:8px; }
+.admin-form { display:flex; flex-direction:column; gap:12px; }
+.admin-form label { display:flex; flex-direction:column; gap:4px; font-weight:600; }
+.admin-form .actions, dialog .actions { display:flex; justify-content:flex-end; gap:12px; flex-wrap:wrap; }
+.assignments-table select { min-width:170px; max-width:240px; }
+.experiment-list { list-style:none; padding:0; margin:12px 0; display:flex; flex-direction:column; gap:8px; }
+.experiment-list li { display:grid; grid-template-columns:36px 1fr auto 44px 44px auto; align-items:center; gap:8px; padding:6px 8px; border:1px solid var(--vl-border); border-radius:8px; background:var(--vl-surface); }
+.experiment-list li.withdrawn { background:var(--vl-page, #F7F8FA); }
+.experiment-list li.withdrawn input { text-decoration:line-through; color:var(--vl-text-muted); }
+.experiment-list button { margin:0; }
+.experiment-number { font-weight:700; text-align:center; color:var(--vl-text-muted); }
+.experiment-id { white-space:nowrap; }
+.icon-button { min-width:44px; padding:0; }
+@media(max-width:650px){
+  .admin-toolbar label, .admin-search input { min-width:0; width:100%; }
+  .experiment-list li { grid-template-columns:28px 1fr 44px 44px; }
+  .experiment-list li .experiment-id { display:none; }
+  .experiment-list li > button:last-child { grid-column:2 / -1; }
+}
+#manageUsersTable td[data-column="Email"] { overflow-wrap:normal; white-space:nowrap; }
+#manageUsersTable td[data-column="Name"] { overflow-wrap:normal; min-width:120px; }
+#manageUsersTable td[data-column="Actions"] .row-actions { flex-wrap:nowrap; justify-content:center; }
+.admin-toolbar .toolbar-buttons { display:flex; gap:12px; margin-left:auto; flex-wrap:wrap; }
+.admin-toolbar .toolbar-buttons button { margin:0; flex:none; min-width:0; }
+.assignments-table select { min-width:140px; max-width:200px; }
+.assignments-table [data-column="Proposal Name"] { min-width:140px; }
+.experiment-list .icon-button { min-height:44px; height:44px; width:44px; font-size:18px; }
+#experimentsPage .actions { justify-content:flex-end; }
+#experimentsPage .actions button { flex:none; min-width:0; }
+.experiment-list li > button:last-child { min-width:104px; }
+.experiment-list .icon-button { display:inline-flex; align-items:center; justify-content:center; padding:0; }
+.assignments-table .status-pill { margin-top:4px; }

@@ -1,0 +1,2 @@
+# Keep database migrations byte-identical on every machine (their checksums are recorded).
+*.sql text eol=lf
