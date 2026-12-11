@@ -12,7 +12,7 @@ test('writes a workbook whose sheets hold the values, escaped, with numbers as n
   assert.equal(bytes.readUInt32LE(bytes.length - 22), 0x06054b50);       // with its directory
   const text = bytes.toString('utf8');
   assert.match(text, /<sheet name="Experiments" sheetId="1"/);
-  assert.match(text, /<sheet name="By Year  2026 27 and a very lon" sheetId="2"/);   // Excel's 31-character limit, no / or :
+  assert.match(text, /<sheet name="By Year {2}2026 27 and a very lon" sheetId="2"/);   // Excel's 31-character limit, no / or :
   assert.match(text, /Ohm &amp; &quot;law&quot; &lt;1&gt;/);
   assert.match(text, /<c r="C2"><v>3<\/v><\/c>/);
   assert.match(text, /<c r="A1" t="inlineStr" s="1">/);                  // bold header

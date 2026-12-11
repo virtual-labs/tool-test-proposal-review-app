@@ -18,7 +18,9 @@ const byText=(a,b)=>String(a).localeCompare(String(b),undefined,{sensitivity:'ba
 function Pill({tone,children,title}){return <span className={`status-pill ${tone||''}`} title={title}>{children}</span>;}
 
 export function DevelopmentNotice({development}){
-  return development&&!development.enabled?<p className="message dev-prerelease">Development Tracking is not released yet. Only Admins can see it; PICs will see it once it is switched on.</p>:null;
+  if(!development||development.role!=='admin')return null;
+  if(!development.enabled)return <p className="message dev-prerelease">Development Tracking is not released yet. Only Admins can see it; release it on the <em>Release</em> page.</p>;
+  return development.pilot?.length?<p className="message dev-prerelease">Development Tracking is in pilot: only {development.pilot.join(' and ')} can see it, besides Admins.</p>:null;
 }
 
 export function LabPlanning({development,revision,onError,busy,run,onSaved,onDirty}){
@@ -578,5 +580,46 @@ export function DevDashboard({development,revision,onError,busy}){
         {key:'fy',label:'Year'},{key:'statusLabel',label:'Status',render:e=><StatusPill code={e.status} label={e.statusLabel}/>},{key:'developer',label:'Developer'},
         {key:'changedAt',label:'Last change',render:e=>shortDate(e.changedAt)}]} rows={shown}/>
     </section>
+  </section>;
+}
+
+// ---- Admin: release ------------------------------------------------------------------------
+
+export function Release({revision,onError,busy,run,onSaved}){
+  const {data,loading}=useResource('getDevRelease',[],revision,onError);
+  const [enabled,setEnabled]=useState(false),[pilot,setPilot]=useState([]),[mode,setMode]=useState('off'),[confirm,setConfirm]=useState(false);
+  useEffect(()=>{if(!data)return;const ids=data.institutes.filter(i=>data.pilot.includes(i.code)).map(i=>i.id);setEnabled(data.enabled);setPilot(ids);setMode(!data.enabled?'off':ids.length?'pilot':'all');},[data]);
+  if(loading||!data)return <section id="releasePage"><p role="status">Loading…</p></section>;
+  const now=!data.enabled?'Off: only Admins can see Development Tracking.':data.pilot.length?`Pilot: open to ${data.pilot.join(' and ')}.`:'Released to every institute.';
+  const next=mode==='off'?'Only Admins will see it.':mode==='pilot'?(pilot.length?`Only ${data.institutes.filter(i=>pilot.includes(i.id)).map(i=>i.code).join(' and ')} will see it, besides Admins.`:'Choose at least one institute.'):'Every PIC and Lab Developer will see it.';
+  const changed=mode!==(!data.enabled?'off':data.pilot.length?'pilot':'all')||(mode==='pilot'&&JSON.stringify([...pilot].sort())!==JSON.stringify(data.institutes.filter(i=>data.pilot.includes(i.code)).map(i=>i.id).sort()));
+  async function save(){
+    setConfirm(false);
+    const result=await run('saveDevRelease',[{enabled:mode!=='off',pilot:mode==='pilot'?pilot:[]}]);
+    if(result)onSaved(mode==='off'?'Development Tracking is switched off. Only Admins can see it; nothing was deleted.':mode==='pilot'?'Development Tracking is open to the pilot institutes.':'Development Tracking is released to every institute.');
+  }
+  const c=data.checks;
+  return <section id="releasePage">
+    <section className="card"><h2>Release Development Tracking</h2>
+      <p><strong>Now:</strong> <span id="releaseNow">{now}</span></p>
+      <fieldset className="plan-scope release-modes"><legend>Who can see it</legend>
+        {[['off','Off (Admins only)'],['pilot','Pilot institutes only'],['all','Every institute']].map(([key,label])=><label key={key} className="checkbox-label"><input type="radio" name="releaseMode" checked={mode===key} disabled={busy} onChange={()=>{setMode(key);setEnabled(key!=='off');}}/>{label}</label>)}
+      </fieldset>
+      {mode==='pilot'&&<div className="pilot-list" role="group" aria-label="Pilot institutes">{data.institutes.map(i=><label key={i.id} className="checkbox-label"><input type="checkbox" checked={pilot.includes(i.id)} disabled={busy} onChange={e=>setPilot(list=>e.target.checked?[...list,i.id]:list.filter(x=>x!==i.id))}/>{i.code}{i.name&&i.name!==i.code?` — ${i.name}`:''} <span className="muted small">({i.pics} PIC{i.pics===1?'':'s'}, {i.labs} eligible lab{i.labs===1?'':'s'})</span></label>)}</div>}
+      <p className="muted">{next} Switching off hides the pages but keeps every plan, status and history.</p>
+      <div className="actions"><button id="saveReleaseBtn" className="compact" disabled={busy||!changed||(mode==='pilot'&&!pilot.length)} onClick={()=>setConfirm(true)}>Save</button></div>
+    </section>
+    <section className="card"><h2>Before releasing</h2>
+      <ul className="release-checks">
+        <li className={c.statuses===8?'ok':'bad'}>{c.statuses} statuses set up (8 expected)</li>
+        <li className={c.openYears?'ok':'bad'}>{c.openYears} financial year{c.openYears===1?'':'s'} open for planning</li>
+        <li className={c.eligibleLabs?'ok':'bad'}>{c.eligibleLabs} lab{c.eligibleLabs===1?'':'s'} can be planned (selected or allowed)</li>
+        <li className={c.picsMissing?'bad':'ok'}>{c.picsMissing?`${c.picsMissing} PIC${c.picsMissing===1?' has':'s have'} no Development Tracking role. Save them once in Manage Users.`:'Every PIC can use Development Tracking'}</li>
+      </ul>
+    </section>
+    {confirm&&<Dialog id="releaseDialog" title="Change who can see Development Tracking?" onClose={()=>setConfirm(false)} showClose={false}>
+      <p>{next}</p>
+      <div className="actions"><button className="secondary compact" onClick={()=>setConfirm(false)}>Cancel</button><button id="confirmReleaseBtn" className="compact" disabled={busy} onClick={save}>Confirm</button></div>
+    </Dialog>}
   </section>;
 }

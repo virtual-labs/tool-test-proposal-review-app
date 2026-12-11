@@ -13,7 +13,7 @@ async function setup() {
   const db = new TestDatabase();
   await db.sql(`
     insert into core.user_roles (user_id, role_code, module_code)
-      select user_id, 'pic', 'development' from core.users where email in ('ldc@example.com', 'other@example.com');
+      select user_id, 'pic', 'development' from core.users where email = 'other@example.com';
     insert into core.user_roles (user_id, role_code, module_code)
       select user_id, 'lab_developer', 'development' from core.users where email = 'assistant@example.com';
     insert into core.experiments (proposal_id, title, display_order) values

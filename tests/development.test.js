@@ -14,8 +14,6 @@ async function setup({ enabled = true, options = {} } = {}) {
   const database = new TestDatabase();
   await database.sql(`
     update core.modules set is_enabled = ${enabled} where module_code = 'development';
-    insert into core.user_roles (user_id, role_code, module_code)
-      select user_id, 'pic', 'development' from core.users where email = 'ldc@example.com';
     insert into core.experiments (proposal_id, title, display_order) values
       ('A_P1', 'Ohm law', 1), ('A_P1', 'Kirchhoff laws', 2), ('A_P1', 'Thevenin theorem', 3), ('A_P2', 'Diodes', 1);
     insert into review.selections (proposal_id, decision) values ('A_P1', 'selected');`);
@@ -27,10 +25,10 @@ const rejects = (promise, status, pattern) => assert.rejects(promise, e => e.sta
 
 test('the app is told who may use Development Tracking', async () => {
   const { portal } = await setup({ enabled: false });
-  assert.deepEqual((await portal.execute('getInitialData', ['cookie'], ADMIN)).development, { role: 'admin', enabled: false });
+  assert.deepEqual((await portal.execute('getInitialData', ['cookie'], ADMIN)).development, { role: 'admin', enabled: false, pilot: [] });
   assert.equal((await portal.execute('getInitialData', ['cookie'], PIC)).development, null);   // not released yet
   const live = await setup();
-  assert.deepEqual((await live.portal.execute('getInitialData', ['cookie'], PIC)).development, { role: 'pic', enabled: true });
+  assert.deepEqual((await live.portal.execute('getInitialData', ['cookie'], PIC)).development, { role: 'pic', enabled: true, pilot: [] });
   assert.equal((await live.portal.execute('getInitialData', ['cookie'], LDC)).development, null);
   assert.equal((await live.portal.execute('getInitialData', ['cookie'], OTHER)).development, null);
 });
@@ -273,4 +271,32 @@ test('the dashboard lists the experiments in development and the eligible labs, 
   const all = await call('getDevDashboard', undefined, ADMIN);
   assert.deepEqual(all.labs.map(l => [l.id, l.labStatus, l.inDevelopment]), [['A_P1', 'planned', 3], ['A_P2', 'not_planned', 0]]);
   await rejects(call('getDevDashboard', undefined, DEV), 403);
+});
+
+test('an Admin releases the module to pilot institutes first, then to all, and can switch it off again', async () => {
+  const { call, portal, database } = await setup({ enabled: false });
+  await rejects(call('getDevRelease'), 403);
+  let release = await call('getDevRelease', undefined, ADMIN);
+  assert.deepEqual([release.enabled, release.pilot, release.institutes.map(i => [i.code, i.pics, i.labs])], [false, [], [['IIT', 1, 1], ['Other Institute', 0, 0]]]);
+  assert.deepEqual(release.checks, { statuses: 8, openYears: 2, eligibleLabs: 1, picsMissing: 0 });
+  const other = release.institutes.find(i => i.code === 'Other Institute').id, iit = release.institutes.find(i => i.code === 'IIT').id;
+  // Piloting with Other Institute only: the IIT PIC does not see it yet.
+  await call('saveDevRelease', { enabled: true, pilot: [other] }, ADMIN);
+  assert.equal((await portal.execute('getInitialData', ['cookie'], PIC)).development, null);
+  await rejects(call('getDevLabs'), 403);
+  await call('saveDevRelease', { enabled: true, pilot: [other, iit] }, ADMIN);
+  assert.deepEqual((await portal.execute('getInitialData', ['cookie'], PIC)).development, { role: 'pic', enabled: true, pilot: ['IIT', 'Other Institute'] });
+  // A developer outside the pilot cannot sign in as Lab Developer.
+  const dev = await call('addDevDeveloper', { email: 'dev@example.com', name: 'New Dev' });
+  assert.deepEqual(await database.registeredUser('dev@example.com'), { primaryRole: 'Lab Developer' });
+  await call('saveDevRelease', { enabled: true, pilot: [other] }, ADMIN);
+  assert.equal(await database.registeredUser('dev@example.com'), null);
+  await call('saveDevRelease', { enabled: true, pilot: [] }, ADMIN);
+  assert.deepEqual(await database.registeredUser('dev@example.com'), { primaryRole: 'Lab Developer' });
+  assert.ok(dev.id);
+  // Switching off hides it from everyone but Admins; nothing is lost.
+  await call('saveDevRelease', { enabled: false, pilot: [] }, ADMIN);
+  assert.equal((await portal.execute('getInitialData', ['cookie'], PIC)).development, null);
+  assert.equal((await call('getDevDevelopers', undefined, ADMIN)).developers.length, 1);
+  await rejects(call('saveDevRelease', { enabled: true, pilot: [999] }, ADMIN), 400, /Unknown institute/);
 });

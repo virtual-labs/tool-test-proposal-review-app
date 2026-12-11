@@ -372,3 +372,10 @@ button.danger-text { color:var(--vl-destructive-on); }
 .dev-report-table td { white-space:nowrap; padding:10px 6px; }
 .dev-report-table th { padding:10px 6px; }
 .dev-report-table th .sort-column { white-space:normal; }
+.pilot-list { display:flex; flex-direction:column; gap:4px; margin:8px 0 8px 8px; }
+.release-checks { list-style:none; padding:0; }
+.release-checks li { padding:6px 0 6px 28px; position:relative; }
+.release-checks li::before { position:absolute; left:4px; font-weight:700; }
+.release-checks li.ok::before { content:'✓'; color:var(--vl-success-text); }
+.release-checks li.bad::before { content:'!'; color:var(--vl-error-text); }
+#releasePage .actions { justify-content:flex-end; } #releasePage .actions button { flex:none; min-width:0; }

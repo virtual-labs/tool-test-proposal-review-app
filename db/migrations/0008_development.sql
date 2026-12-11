@@ -29,14 +29,6 @@ select ur.user_id, 'pic', 'development', false, null
    and not exists (select 1 from core.user_roles x where x.user_id = ur.user_id and x.role_code = 'pic'
                     and x.module_code = 'development' and x.revoked_at is null);
 
--- Whether a module is switched on. Sign-in uses it before anyone is signed in, so it
--- runs with its owner's rights; it reveals only this one switch.
-create function app.module_enabled(p_module text) returns boolean
-language sql stable security definer set search_path = pg_catalog as $$
-  select coalesce((select is_enabled from core.modules where module_code = p_module), false)
-$$;
-grant execute on function app.module_enabled(text) to portal_app;
-
 -- ---- Reference data -----------------------------------------------------------------
 
 create table development.statuses (
@@ -121,6 +113,15 @@ create table development.settings (
 );
 
 insert into development.settings (setting_key, boolean_value) values ('plan_approval_required', true);
+
+-- Release to pilot institutes first: while this list has institutes, only their PICs and
+-- Lab Developers see Development Tracking. Empty means every institute, once the module
+-- is switched on (core.modules.is_enabled). Admins always see it.
+create table development.pilot_institutes (
+  institute_id smallint primary key references core.institutes,
+  added_by     uuid,
+  added_at     timestamptz not null default now()
+);
 
 -- Lets a proposal that was not selected enter development, with a record of why.
 create table development.eligibility_overrides (
@@ -248,6 +249,7 @@ create trigger plan_items_audit after insert or update or delete on development.
 create trigger developer_assignments_audit after insert or update or delete on development.developer_assignments for each row execute function audit.log_change('assignment_id');
 create trigger experiment_progress_audit after insert or update or delete on development.experiment_progress for each row execute function audit.log_change('experiment_id');
 create trigger bulk_actions_audit after insert or update or delete on development.bulk_actions for each row execute function audit.log_change('bulk_action_id');
+create trigger pilot_institutes_audit after insert or update or delete on development.pilot_institutes for each row execute function audit.log_change('institute_id');
 
 -- ---- Helpers ------------------------------------------------------------------------
 
@@ -271,6 +273,38 @@ create function development.develops_in_proposal(p_proposal_id text) returns boo
 language sql stable security definer set search_path = pg_catalog as $$
   select exists (select 1 from development.developer_assignments a join core.experiments e using (experiment_id)
                   where e.proposal_id = p_proposal_id and a.developer_user_id = app.current_user_id() and a.assigned_to is null)
+$$;
+
+-- Whether Development Tracking is open to this person (Admins aside): the module is on,
+-- and either no pilot is set or their institute is in it. Sign-in uses it before anyone
+-- is signed in, so it runs with its owner's rights and reveals only this yes or no.
+create function development.is_open_to(p_user_id uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog as $$
+  select coalesce((select is_enabled from core.modules where module_code = 'development'), false)
+     and (not exists (select 1 from development.pilot_institutes)
+          or exists (select 1 from development.pilot_institutes pi join core.users u on u.institute_id = pi.institute_id
+                      where u.user_id = p_user_id))
+$$;
+
+-- An Admin switches the module on or off, and sets the pilot institutes (empty: all).
+create function development.set_release(p_enabled boolean, p_institute_ids smallint[]) returns void
+language plpgsql security definer set search_path = pg_catalog as $$
+begin
+  if not app.has_role('admin', 'development') then
+    perform development.fail('Only an Admin can release Development Tracking.', 'insufficient_privilege');
+  end if;
+  if p_enabled is null then
+    perform development.fail('Choose on or off.');
+  end if;
+  if exists (select 1 from unnest(coalesce(p_institute_ids, '{}')) as x(id) where not exists (select 1 from core.institutes where institute_id = x.id)) then
+    perform development.fail('Unknown institute in the pilot list.');
+  end if;
+  update core.modules set is_enabled = p_enabled where module_code = 'development';
+  delete from development.pilot_institutes where institute_id <> all (coalesce(p_institute_ids, '{}'));
+  insert into development.pilot_institutes (institute_id, added_by)
+  select distinct x.id, app.current_user_id() from unnest(coalesce(p_institute_ids, '{}')) as x(id)
+  on conflict (institute_id) do nothing;
+end
 $$;
 
 -- The role the request acts in for Development Tracking, or null.
@@ -789,12 +823,14 @@ alter table development.developer_assignments enable row level security;
 alter table development.experiment_progress enable row level security;
 alter table development.bulk_actions enable row level security;
 alter table development.status_history enable row level security;
+alter table development.pilot_institutes enable row level security;
 
 -- Reference data: any signed-in user reads it; Admins change years, overrides and settings.
 create policy signed_in_read on development.statuses for select to portal_app using (app.is_signed_in());
 create policy signed_in_read on development.status_transitions for select to portal_app using (app.is_signed_in());
 create policy signed_in_read on development.financial_years for select to portal_app using (app.is_signed_in());
 create policy signed_in_read on development.settings for select to portal_app using (app.is_signed_in());
+create policy signed_in_read on development.pilot_institutes for select to portal_app using (app.is_signed_in());
 create policy admin_insert on development.financial_years for insert to portal_app with check (app.has_role('admin', 'development'));
 create policy admin_update on development.financial_years for update to portal_app using (app.has_role('admin', 'development'));
 create policy admin_update on development.settings for update to portal_app using (app.has_role('admin', 'development'));

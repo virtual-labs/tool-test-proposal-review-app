@@ -150,3 +150,18 @@ test('the Development Dashboard counts, filters, reports and exports to Excel',a
  const bytes=readFileSync(await download.path());expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
  expect(bytes.toString('utf8')).toContain('Deferred and Shelved');
 });
+
+test('an Admin opens Development Tracking to a pilot institute only, then switches it off',async({page,request})=>{
+ await request.post('/__test/reset?development=true');await login(page,'admin@example.com');
+ await page.locator('#devReleaseBtn').click();await expect(page.locator('#releaseNow')).toHaveText('Released to every institute.');
+ await page.getByLabel('Pilot institutes only').check();await expect(page.locator('#saveReleaseBtn')).toBeDisabled();
+ await page.getByRole('group',{name:'Pilot institutes'}).getByLabel(/^Other Institute/).check();
+ await page.screenshot({path:'test-results/dev-release.png',fullPage:true});
+ await page.locator('#saveReleaseBtn').click();await page.locator('#confirmReleaseBtn').click();
+ await expect(page.locator('#releaseNow')).toHaveText('Pilot: open to Other Institute.');await page.locator('#devDashboardBtn').click();await expect(page.locator('.dev-prerelease')).toContainText('in pilot: only Other Institute');
+ await page.locator('#logoutBtn').click();await login(page,'ldc@example.com');await page.locator('#roleSelector').selectOption('PIC');
+ await expect(page.locator('#devPlanningBtn')).toHaveCount(0);
+ await page.locator('#logoutBtn').click();await login(page,'admin@example.com');await page.locator('#devReleaseBtn').click();
+ await page.getByLabel('Off (Admins only)').check();await page.locator('#saveReleaseBtn').click();await page.locator('#confirmReleaseBtn').click();
+ await expect(page.locator('#notice')).toContainText('nothing was deleted');await expect(page.locator('#releaseNow')).toContainText('Off');
+});

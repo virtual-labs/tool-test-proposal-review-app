@@ -359,7 +359,8 @@ const developmentGuide={
     "*Lab Planning*, *Developers* and *Progress* work as for a PIC, for every institute.",
     "*Plan Approvals*: approve a submitted plan, or return it with remarks. Approval can be switched off, so that plans take effect when submitted; it cannot be switched off while plans are waiting.",
     "*Allowed Labs*: let a lab that was not selected into development, with the reason. The permission can be withdrawn until the lab has a plan.",
-    "Only an Admin marks an experiment Approved or Hosted; Hosted needs the hosted link."
+    "Only an Admin marks an experiment Approved or Hosted; Hosted needs the hosted link.",
+    "*Release*: choose who can see Development Tracking: Admins only, chosen pilot institutes, or every institute. Switching it off hides the pages and keeps all data."
   ]
 };
 for(const [role,points] of Object.entries(developmentGuide))if(roleGuides[role])roleGuides[role].push({title:'*Development Tracking*',points});

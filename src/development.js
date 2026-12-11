@@ -4,14 +4,14 @@
 // shapes the data for the screens and turns database refusals into clear messages.
 import { PortalError } from './errors.js';
 
-export const DEVELOPMENT_READS = new Set(['getDevLabs', 'getDevLab', 'getDevApprovals', 'getDevDevelopers', 'getDevWork', 'getDevHistory', 'getDevDashboard']);
+export const DEVELOPMENT_READS = new Set(['getDevLabs', 'getDevLab', 'getDevApprovals', 'getDevDevelopers', 'getDevWork', 'getDevHistory', 'getDevDashboard', 'getDevRelease']);
 export const DEVELOPMENT_WRITES = new Set(['saveDevPlan', 'submitDevPlan', 'discardDevPlan',
   'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride',
-  'addDevDeveloper', 'removeDevDeveloper', 'assignDevDeveloper', 'setDevStatus', 'bulkDevStatus']);
+  'addDevDeveloper', 'removeDevDeveloper', 'assignDevDeveloper', 'setDevStatus', 'bulkDevStatus', 'saveDevRelease']);
 // What a Lab Developer may do: see their experiments and move them forward.
 const DEVELOPER_ACTIONS = new Set(['getDevWork', 'getDevHistory', 'setDevStatus']);
 // Plan approval, eligibility overrides and the approval switch are for Admins only.
-const ADMIN_ONLY = new Set(['getDevApprovals', 'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride']);
+const ADMIN_ONLY = new Set(['getDevRelease', 'saveDevRelease', 'getDevApprovals', 'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride']);
 
 const PLANNERS = ['admin', 'pic'];
 const invalid = message => new PortalError(message, 400);
@@ -24,8 +24,10 @@ async function one(client, sql, params) { return (await client.query(sql, params
 // An Admin can use it before release; everyone else once the module is switched on.
 async function access(client) {
   const row = await one(client, `select development.acting_role() as role,
-    (select is_enabled from core.modules where module_code = 'development') as enabled`);
-  return { role: row.role || null, enabled: !!row.enabled, open: row.role === 'admin' || (!!row.role && row.enabled) };
+    (select is_enabled from core.modules where module_code = 'development') as enabled,
+    development.is_open_to(app.current_user_id()) as open_to,
+    array(select i.code from development.pilot_institutes p join core.institutes i using (institute_id) order by i.code) as pilot`);
+  return { role: row.role || null, enabled: !!row.enabled, pilot: row.pilot || [], open: row.role === 'admin' || (!!row.role && row.open_to) };
 }
 
 // The app's start-up data for someone signed in as Lab Developer.
@@ -35,7 +37,7 @@ export async function developerInitialData(data, session) {
     if (!user || who.role !== 'lab_developer' || !who.open) throw new PortalError('AUTH_REQUIRED: Account or role is no longer available.', 401);
     const me = await one(client, `select u.full_name, i.code as institute from core.users u
       left join core.institutes i on i.institute_id = u.institute_id where u.user_id = $1`, [user.user_id]);
-    return { name: me.full_name, institute: me.institute || '', development: { role: who.role, enabled: who.enabled } };
+    return { name: me.full_name, institute: me.institute || '', development: { role: who.role, enabled: who.enabled, pilot: who.pilot } };
   });
   const roles = data.actingRoles ? await data.actingRoles(session.email) : ['Lab Developer'];
   return { user: { name: result.name, email: session.email, role: 'Lab Developer', roles, institute: result.institute, domain: '' }, development: result.development };
@@ -44,7 +46,7 @@ export async function developerInitialData(data, session) {
 export async function developmentAccess(data, session) {
   try {
     const result = await data.transaction(session, client => access(client));
-    return result.open ? { role: result.role, enabled: result.enabled } : null;
+    return result.open ? { role: result.role, enabled: result.enabled, pilot: result.pilot } : null;
   } catch {
     return null;
   }
@@ -238,6 +240,34 @@ async function revokeDevOverride(client, input) {
   return { success: true };
 }
 
+// ---- Release ------------------------------------------------------------------------------
+
+async function getDevRelease(client) {
+  const who = await access(client);
+  const { rows: institutes } = await client.query(`
+    select i.institute_id, i.code, i.full_name,
+           (select count(distinct ur.user_id)::int from core.user_roles ur join core.users u using (user_id)
+             where u.institute_id = i.institute_id and u.status = 'active' and ur.role_code = 'pic' and ur.module_code = 'development' and ur.revoked_at is null) as pics,
+           (select count(*)::int from development.lab_progress lp join core.proposals p using (proposal_id) where p.institute_id = i.institute_id and lp.eligible) as labs
+      from core.institutes i where i.is_active order by i.code`);
+  const checks = await one(client, `select
+      (select count(*)::int from development.statuses) as statuses,
+      (select count(*)::int from development.financial_years where is_open_for_planning) as open_years,
+      (select count(*)::int from development.lab_progress where eligible) as eligible_labs,
+      (select count(distinct ur.user_id)::int from core.user_roles ur where ur.role_code = 'pic' and ur.module_code = 'review' and ur.revoked_at is null
+         and not exists (select 1 from core.user_roles d where d.user_id = ur.user_id and d.role_code = 'pic' and d.module_code = 'development' and d.revoked_at is null)) as pics_missing`);
+  return { enabled: who.enabled, pilot: who.pilot,
+    institutes: institutes.map(i => ({ id: i.institute_id, code: i.code, name: i.full_name || '', pics: i.pics, labs: i.labs })),
+    checks: { statuses: checks.statuses, openYears: checks.open_years, eligibleLabs: checks.eligible_labs, picsMissing: checks.pics_missing } };
+}
+
+async function saveDevRelease(client, input) {
+  if (typeof input.enabled !== 'boolean') throw invalid('Choose on or off.');
+  const ids = Array.isArray(input.pilot) ? input.pilot.map(Number).filter(Number.isInteger) : [];
+  await client.query('select development.set_release($1, $2::smallint[])', [input.enabled, ids]);
+  return { success: true };
+}
+
 // ---- Dashboard ----------------------------------------------------------------------------
 
 // Every experiment in development and every eligible lab the user may see. The page
@@ -391,7 +421,7 @@ async function assignDevDeveloper(client, input) {
   return { success: true };
 }
 
-const HANDLERS = { getDevDashboard, getDevWork, getDevHistory, setDevStatus, bulkDevStatus, getDevDevelopers, addDevDeveloper, removeDevDeveloper, assignDevDeveloper, getDevLabs, getDevLab, saveDevPlan, submitDevPlan, discardDevPlan,
+const HANDLERS = { getDevRelease, saveDevRelease, getDevDashboard, getDevWork, getDevHistory, setDevStatus, bulkDevStatus, getDevDevelopers, addDevDeveloper, removeDevDeveloper, assignDevDeveloper, getDevLabs, getDevLab, saveDevPlan, submitDevPlan, discardDevPlan,
   getDevApprovals, reviewDevPlan, setDevApprovalRequired, grantDevOverride, revokeDevOverride };
 
 export async function developmentAction(data, action, args, session) {

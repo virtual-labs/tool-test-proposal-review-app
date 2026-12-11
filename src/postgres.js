@@ -331,10 +331,10 @@ export class PostgresData {
   // Sign-in check, before any identity exists: an active user with a usable primary role.
   async registeredUser(email) {
     const { rows } = await this.pool.query(`select full_name, primary_role,
-      app.module_enabled('development') as development
+      development.is_open_to(user_id) as development
       from app.login_user($1)`, [email]);
     const row = rows[0];
-    // Someone who only develops labs signs in as Lab Developer once Development Tracking is released.
+    // Someone who only develops labs signs in as Lab Developer once Development Tracking is released to their institute.
     const primaryRole = ROLE_LABELS[row?.primary_role] || (row?.primary_role === 'lab_developer' && row.development ? 'Lab Developer' : '');
     return row && String(row.full_name || '').trim() && primaryRole ? { primaryRole } : null;
   }
@@ -342,7 +342,7 @@ export class PostgresData {
   // Every role the person can act in now, as the role picker names them.
   async actingRoles(email) {
     const { rows } = await this.pool.query(`select roles, primary_role,
-      app.module_enabled('development') as development
+      development.is_open_to(user_id) as development
       from app.login_user($1)`, [email]);
     if (!rows[0]) return [];
     const labels = Object.fromEntries(Object.entries(ACTING_ROLE_CODES).map(([label, code]) => [code, label]));

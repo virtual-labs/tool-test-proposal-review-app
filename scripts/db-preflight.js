@@ -67,6 +67,18 @@ export async function preflight({ owner, data, appUrl = '' }) {
     if (!admin) return { level: 'fail', detail: `${detail}; no active Admin.` };
     return { detail };
   });
+  await check('Development Tracking', async () => {
+    if (!(await one(`select to_regclass('development.statuses') is not null as ok`)).ok) return { level: 'warn', detail: 'not installed yet (migration 0008)' };
+    const d = await one(`select (select count(*)::int from development.statuses) as statuses,
+        (select is_enabled from core.modules where module_code = 'development') as enabled,
+        (select string_agg(i.code, ', ' order by i.code) from development.pilot_institutes p join core.institutes i using (institute_id)) as pilot,
+        (select count(distinct ur.user_id)::int from core.user_roles ur where ur.role_code = 'pic' and ur.module_code = 'review' and ur.revoked_at is null
+           and not exists (select 1 from core.user_roles x where x.user_id = ur.user_id and x.role_code = 'pic' and x.module_code = 'development' and x.revoked_at is null)) as pics_missing`);
+    if (d.statuses !== 8) return { level: 'fail', detail: `${d.statuses} statuses instead of 8` };
+    const state = !d.enabled ? 'switched off (Admins only)' : d.pilot ? `pilot: ${d.pilot}` : 'released to every institute';
+    if (d.pics_missing) return { level: 'warn', detail: `${state}; ${d.pics_missing} PIC(s) have no Development Tracking role` };
+    return { detail: state };
+  });
   await check('Saves made through the portal so far', async () => {
     const { n, last } = await one(`select count(*)::int as n, max(occurred_at) as last from audit.audit_log where actor_user_id is not null`);
     return n ? { level: 'warn', detail: `${n} changes, the last at ${new Date(last).toISOString()}. npm run db:import:replace will refuse to run.` }

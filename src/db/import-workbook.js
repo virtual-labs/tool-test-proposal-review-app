@@ -256,6 +256,9 @@ export function buildImport(snapshot, { timeZone = 'Asia/Kolkata', newId = rando
       if (userRoles.some(item => item.user_id === user.user_id && item.role_code === role)) return;
       userRoles.push({ user_id: user.user_id, role_code: role, module_code: role === 'admin' ? null : 'review', is_primary: primary,
         institute_code: role === 'pic' ? user.institute_code : null, domain_name: role === 'ldc' ? user.domain_name : null });
+      // A PIC works in both Proposal Review and Development Tracking.
+      if (role === 'pic') userRoles.push({ user_id: user.user_id, role_code: 'pic', module_code: 'development', is_primary: false,
+        institute_code: user.institute_code, domain_name: null });
     });
     if (!text(row.Role)) problems.push(`${where}: missing role`);
   }
@@ -413,6 +416,7 @@ export function buildImport(snapshot, { timeZone = 'Asia/Kolkata', newId = rando
 // tables, and are always empty while a replace is still allowed.
 export const DATA_TABLES = ['development.status_history', 'development.bulk_actions', 'development.experiment_progress',
   'development.developer_assignments', 'development.plan_items', 'development.plans', 'development.eligibility_overrides',
+  'development.pilot_institutes',
   'review.review_shares', 'review.selections', 'review.rankings', 'review.drafts', 'review.review_ratings',
   'review.reviews', 'review.assignments', 'core.experiments', 'core.proposal_people', 'core.proposals', 'core.user_roles',
   'core.users', 'core.domains', 'core.institutes'];
