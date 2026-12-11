@@ -166,3 +166,115 @@ function LabPlan({proposalId,onBack,development,revision,onError,busy,run,onSave
     </Dialog>}
   </section>;
 }
+
+// ---- Admin: Plan Approvals ---------------------------------------------------------------
+
+const fyCounts=items=>Object.entries(items.reduce((acc,i)=>{acc[i.fy]=(acc[i.fy]||0)+1;return acc;},{})).sort().map(([fy,n])=>`${n} in ${fy}`).join(', ');
+const shortDate=value=>value?new Date(value).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—';
+
+export function PlanApprovals({development,revision,onError,busy,run,onSaved}){
+  const {data,loading}=useResource('getDevApprovals',[],revision,onError);
+  const [open,setOpen]=useState(null),[confirmSwitch,setConfirmSwitch]=useState(false);
+  async function setRequired(required){
+    setConfirmSwitch(false);
+    const result=await run('setDevApprovalRequired',[{required}]);
+    if(result)onSaved(required?'Plans now need Admin approval.':'Plans now take effect as soon as a PIC submits them.');
+  }
+  const columns=[
+    {key:'proposalId',label:'Proposal ID'},
+    {key:'lab',label:'Lab'},
+    {key:'institute',label:'Institute'},
+    {key:'domain',label:'Domain'},
+    {key:'scope',label:'Scope',render:p=>p.scope==='whole_lab'?'Whole lab':'Chosen experiments'},
+    {key:'items',label:'Experiments',render:p=>`${p.items.length} of ${p.experiments}`,sort:p=>p.items.length},
+    {key:'years',label:'Years',sortable:false,render:p=>fyCounts(p.items)},
+    {key:'submittedAt',label:'Submitted',render:p=><>{shortDate(p.submittedAt)}<br/><span className="muted small">{p.submittedBy}</span></>},
+    {key:'open',label:'Actions',sortable:false,render:p=><button className="view-action" disabled={busy} onClick={()=>setOpen(p)}>Review</button>}
+  ];
+  return <section id="planApprovalsPage">
+    <DevelopmentNotice development={development}/>
+    <section className="card proposal-region">
+      <div className="proposal-sticky-tools"><h2>Plan Approvals</h2>
+        {data&&<div className="admin-toolbar approval-switch">
+          <span><strong>Plan approval is {data.approvalRequired?'on':'off'}.</strong> {data.approvalRequired?'A PIC’s submitted plan waits here until you approve or return it.':'A PIC’s plan takes effect as soon as it is submitted.'}</span>
+          <div className="toolbar-buttons"><button id="approvalSwitchBtn" className="secondary compact" disabled={busy} onClick={()=>data.approvalRequired?setConfirmSwitch(true):setRequired(true)}>{data.approvalRequired?'Switch approval off':'Switch approval on'}</button></div>
+        </div>}
+      </div>
+      {loading?<p role="status">Loading plans…</p>:data&&(data.plans.length
+        ?<Table label="Plans waiting for approval" id="planApprovalsTable" columns={columns} rows={data.plans}/>
+        :<p className="muted" id="noPlansWaiting">No plans are waiting for approval.</p>)}
+    </section>
+    {open&&<PlanReview plan={open} busy={busy} onClose={()=>setOpen(null)} onDone={async(approve,remarks)=>{
+      const result=await run('reviewDevPlan',[{planId:open.id,approve,remarks,revision:open.revision}]);
+      if(result){setOpen(null);onSaved(approve?`The plan for ${open.proposalId} is approved: ${open.items.length} experiment${open.items.length===1?'':'s'} planned.`:`The plan for ${open.proposalId} was returned to the PIC.`);}
+    }}/>}
+    {confirmSwitch&&<Dialog id="approvalSwitchDialog" title="Switch plan approval off?" onClose={()=>setConfirmSwitch(false)} showClose={false}>
+      <p>From now on a PIC's plan takes effect as soon as it is submitted, without your review. You can switch approval back on at any time.</p>
+      <div className="actions"><button className="secondary compact" onClick={()=>setConfirmSwitch(false)}>Cancel</button><button id="confirmApprovalOffBtn" className="compact" disabled={busy} onClick={()=>setRequired(false)}>Switch off</button></div>
+    </Dialog>}
+  </section>;
+}
+
+function PlanReview({plan,busy,onClose,onDone}){
+  const [remarks,setRemarks]=useState(''),[returning,setReturning]=useState(false);
+  return <Dialog id="planReviewDialog" title={`Plan for ${plan.proposalId} — ${plan.lab}`} onClose={onClose} showClose={false}>
+    <p className="muted">{plan.institute} · {plan.domain} · {plan.scope==='whole_lab'?'Whole lab':'Chosen experiments'} · submitted {shortDate(plan.submittedAt)}{plan.submittedBy?` by ${plan.submittedBy}`:''}</p>
+    <div className="table-wrap"><table aria-label="Planned experiments" className="plan-review-table"><thead><tr><th>Experiment</th><th>Year</th><th>Start</th><th>Note</th></tr></thead><tbody>
+      {plan.items.map(i=><tr key={i.experimentId}><td>{i.experimentId}<br/><span className="muted small">{i.title}</span></td><td>{i.fy}</td><td>{i.startDate||'—'}</td>
+        <td>{i.replan?<>Planned again{i.previousFy?` (was ${i.previousFy})`:''}: {i.reason}</>:''}</td></tr>)}
+    </tbody></table></div>
+    <p>{plan.items.length} of {plan.experiments} experiments: {fyCounts(plan.items)}.</p>
+    {returning&&<label className="admin-form">What should the PIC change?<textarea id="returnRemarks" maxLength={2000} value={remarks} onChange={e=>setRemarks(e.target.value)}/></label>}
+    <div className="actions">
+      <button className="secondary compact" onClick={onClose}>Close</button>
+      {returning
+        ?<button id="confirmReturnBtn" className="compact danger" disabled={busy||!remarks.trim()} onClick={()=>onDone(false,remarks)}>Return to PIC</button>
+        :<button id="returnPlanBtn" className="secondary compact" disabled={busy} onClick={()=>setReturning(true)}>Return with remarks</button>}
+      {!returning&&<button id="approvePlanBtn" className="compact" disabled={busy} onClick={()=>onDone(true,'')}>Approve plan</button>}
+    </div>
+  </Dialog>;
+}
+
+// ---- Admin: labs allowed into development without selection -------------------------------
+
+export function AllowedLabs({development,revision,onError,busy,run,onSaved}){
+  const {data,loading}=useResource('getDevApprovals',[],revision,onError);
+  const [proposalId,setProposalId]=useState(''),[reason,setReason]=useState(''),[confirm,setConfirm]=useState(null);
+  async function grant(event){
+    event.preventDefault();
+    const result=await run('grantDevOverride',[{proposalId,reason}]);
+    if(result){setProposalId('');setReason('');onSaved(`${proposalId} can now be planned for development.`);}
+  }
+  async function revoke(o){
+    setConfirm(null);
+    const result=await run('revokeDevOverride',[{overrideId:o.id}]);
+    if(result)onSaved(`${o.proposalId} can no longer be planned unless it is selected.`);
+  }
+  const columns=[
+    {key:'proposalId',label:'Proposal ID'},{key:'lab',label:'Lab'},{key:'institute',label:'Institute'},
+    {key:'reason',label:'Reason'},
+    {key:'grantedAt',label:'Allowed',render:o=><>{shortDate(o.grantedAt)}<br/><span className="muted small">{o.grantedBy}</span></>},
+    {key:'actions',label:'Actions',sortable:false,render:o=>o.hasPlans?<span className="muted small" title="The lab already has a plan">In use</span>
+      :<button className="view-action danger-link" disabled={busy} onClick={()=>setConfirm(o)}>Withdraw</button>}
+  ];
+  return <section id="allowedLabsPage">
+    <DevelopmentNotice development={development}/>
+    <section className="card">
+      <h2>Allow a lab that was not selected</h2>
+      <p className="muted small">Only selected labs can be planned. Allow another lab here, with the reason; the reason is kept with the lab.</p>
+      {data&&<form className="admin-form allow-lab-form" onSubmit={grant}>
+        <label>Lab<select id="allowLabSelect" required value={proposalId} disabled={busy} onChange={e=>setProposalId(e.target.value)}>
+          <option value="">Choose a lab</option>{data.candidates.map(c=><option key={c.proposalId} value={c.proposalId}>{c.proposalId} — {c.lab} ({c.institute}, {c.decision})</option>)}</select></label>
+        <label>Reason<textarea id="allowLabReason" required maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
+        <div className="actions"><button id="allowLabBtn" type="submit" className="compact" disabled={busy||!proposalId||!reason.trim()}>Allow into development</button></div>
+      </form>}
+    </section>
+    <section className="card"><h2>Labs allowed without selection</h2>
+      {loading?<p role="status">Loading…</p>:data&&(data.overrides.length?<Table label="Allowed labs" id="allowedLabsTable" stickyHeader={false} columns={columns} rows={data.overrides}/>:<p className="muted">None yet.</p>)}
+    </section>
+    {confirm&&<Dialog id="withdrawAllowDialog" title={`Withdraw permission for ${confirm.proposalId}?`} onClose={()=>setConfirm(null)} showClose={false}>
+      <p>The lab can no longer be planned unless it is selected. The record of this permission is kept.</p>
+      <div className="actions"><button className="secondary compact" onClick={()=>setConfirm(null)}>Cancel</button><button className="compact danger" disabled={busy} onClick={()=>revoke(confirm)}>Withdraw</button></div>
+    </Dialog>}
+  </section>;
+}

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-async function login(page,email){await page.goto('/');await page.locator('#email').fill(email);await page.locator('#sendBtn').click();await expect(page.locator('#otpForm')).toBeVisible();const {code}=await(await page.request.get('/__test/mailbox?email='+encodeURIComponent(email))).json();await page.locator('#otp').fill(code);await page.locator('#verifyBtn').click();await expect(page.locator('#appNav')).toBeVisible();}
+async function login(page,email){await page.request.post('/__test/clear-limits');await page.goto('/');await page.locator('#email').fill(email);await page.locator('#sendBtn').click();await expect(page.locator('#otpForm')).toBeVisible();const {code}=await(await page.request.get('/__test/mailbox?email='+encodeURIComponent(email))).json();await page.locator('#otp').fill(code);await page.locator('#verifyBtn').click();await expect(page.locator('#appNav')).toBeVisible();}
 
 test('a PIC plans chosen experiments of a selected lab and submits them for approval',async({page,request})=>{
  await request.post('/__test/reset?development=true');await login(page,'ldc@example.com');
@@ -35,4 +35,38 @@ test('an Admin sees every institute\'s labs; other roles see no Development Trac
  await page.getByLabel('Show labs that were not selected').check();await expect(labs.locator('tr',{hasText:'A_P2'})).toContainText('Not selected');
  await labs.locator('tr',{hasText:'A_P2'}).getByRole('button',{name:'View'}).click();await expect(page.locator('#labPlanPage')).toContainText('must allow it into development');
  await page.locator('#logoutBtn').click();await login(page,'other@example.com');await expect(page.locator('#devPlanningBtn')).toHaveCount(0);
+});
+
+test('an Admin returns a plan, the PIC resubmits it, the Admin approves it; a non-selected lab is allowed in',async({page,request})=>{
+ await request.post('/__test/reset?development=true');await login(page,'ldc@example.com');await page.locator('#roleSelector').selectOption('PIC');
+ await page.locator('#devPlanningBtn').click();await page.getByRole('table',{name:'Labs',exact:true}).locator('tbody tr',{hasText:'A_P1'}).getByRole('button',{name:'Plan',exact:true}).click();
+ await page.getByLabel('Whole lab').check();await page.locator('#submitPlanBtn').click();await page.locator('#confirmSubmitPlanBtn').click();await expect(page.locator('#waitingApproval')).toBeVisible();
+ await page.locator('#logoutBtn').click();await login(page,'admin@example.com');
+ await expect(page.locator('#devApprovalsBtn')).toBeVisible();await page.locator('#devApprovalsBtn').click();
+ const plans=page.getByRole('table',{name:'Plans waiting for approval',exact:true});await expect(plans).toContainText('A_P1');await expect(plans).toContainText('3 in 2026-27');
+ await page.screenshot({path:'test-results/dev-approvals.png',fullPage:true});
+ await plans.getByRole('button',{name:'Review'}).click();await page.locator('#returnPlanBtn').click();
+ await expect(page.locator('#confirmReturnBtn')).toBeDisabled();await page.locator('#returnRemarks').fill('Move Thevenin to 2027-28');
+ await page.screenshot({path:'test-results/dev-plan-review.png'});
+ await page.locator('#confirmReturnBtn').click();await expect(page.locator('#notice')).toContainText('returned to the PIC');await expect(page.locator('#noPlansWaiting')).toBeVisible();
+ await page.locator('#logoutBtn').click();await login(page,'ldc@example.com');await page.locator('#roleSelector').selectOption('PIC');
+ // The page reopens the lab the PIC was working on.
+ await page.locator('#devPlanningBtn').click();
+ await expect(page.locator('#returnedRemarks')).toContainText('Move Thevenin to 2027-28');
+ await page.getByRole('combobox',{name:'Financial year for EXP-0003'}).selectOption('2027-28');await page.locator('#submitPlanBtn').click();await page.locator('#confirmSubmitPlanBtn').click();
+ await expect(page.locator('#waitingApproval')).toBeVisible();
+ await page.locator('#logoutBtn').click();await login(page,'admin@example.com');await page.locator('#devApprovalsBtn').click();
+ await page.getByRole('table',{name:'Plans waiting for approval',exact:true}).getByRole('button',{name:'Review'}).click();await page.locator('#approvePlanBtn').click();
+ await expect(page.locator('#notice')).toContainText('approved: 3 experiments planned');
+ await page.locator('#devPlanningBtn').click();await expect(page.getByRole('table',{name:'Labs',exact:true}).locator('tr',{hasText:'A_P1'})).toContainText('Planned');
+ // Allow the non-selected lab.
+ await page.locator('#devAllowedBtn').click();await page.locator('#allowLabSelect').selectOption('A_P2');await page.locator('#allowLabReason').fill('Requested by the ministry');
+ await page.locator('#allowLabBtn').click();await expect(page.locator('#notice')).toContainText('A_P2 can now be planned');
+ await expect(page.getByRole('table',{name:'Allowed labs',exact:true})).toContainText('Requested by the ministry');
+ await page.screenshot({path:'test-results/dev-allowed.png',fullPage:true});
+ // The approval switch.
+ await page.locator('#devApprovalsBtn').click();await page.locator('#approvalSwitchBtn').click();await page.locator('#confirmApprovalOffBtn').click();
+ await expect(page.locator('#notice')).toContainText('take effect as soon as');await expect(page.locator('#approvalSwitchBtn')).toHaveText('Switch approval on');
+ await page.locator('#devPlanningBtn').click();await page.getByLabel('Show labs that were not selected').check();
+ await expect(page.getByRole('table',{name:'Labs',exact:true}).locator('tr',{hasText:'A_P2'})).toContainText('Allowed by Admin');
 });

@@ -4,8 +4,11 @@
 // shapes the data for the screens and turns database refusals into clear messages.
 import { PortalError } from './errors.js';
 
-export const DEVELOPMENT_READS = new Set(['getDevLabs', 'getDevLab']);
-export const DEVELOPMENT_WRITES = new Set(['saveDevPlan', 'submitDevPlan', 'discardDevPlan']);
+export const DEVELOPMENT_READS = new Set(['getDevLabs', 'getDevLab', 'getDevApprovals']);
+export const DEVELOPMENT_WRITES = new Set(['saveDevPlan', 'submitDevPlan', 'discardDevPlan',
+  'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride']);
+// Plan approval, eligibility overrides and the approval switch are for Admins only.
+const ADMIN_ONLY = new Set(['getDevApprovals', 'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride']);
 
 const PLANNERS = ['admin', 'pic'];
 const invalid = message => new PortalError(message, 400);
@@ -114,7 +117,96 @@ async function discardDevPlan(client, input) {
   return { success: true };
 }
 
-const HANDLERS = { getDevLabs, getDevLab, saveDevPlan, submitDevPlan, discardDevPlan };
+// ---- Admin: approvals, overrides, the approval switch ---------------------------------
+
+async function getDevApprovals(client) {
+  const { rows: plans } = await client.query(`
+    select p.plan_id, p.proposal_id, p.scope, p.revision, p.submitted_at, pr.lab_name, pr.set_code, i.code as institute, d.name as domain,
+           (select full_name from core.users where user_id = p.submitted_by) as submitted_by,
+           (select count(*)::int from core.experiments e where e.proposal_id = p.proposal_id and e.withdrawn_at is null) as experiments
+      from development.plans p
+      join core.proposals pr on pr.proposal_id = p.proposal_id
+      join core.institutes i on i.institute_id = pr.institute_id
+      join core.domains d on d.domain_id = pr.domain_id
+     where p.status = 'submitted' order by p.submitted_at`);
+  const { rows: items } = await client.query(`
+    select i.plan_id, i.experiment_id, e.title, i.planned_fy, i.planned_start_date, i.change_reason,
+           ep.current_status is not null as replan, (select planned_fy from development.current_plan_items c where c.experiment_id = i.experiment_id) as previous_fy
+      from development.plan_items i
+      join development.plans p on p.plan_id = i.plan_id and p.status = 'submitted'
+      join core.experiments e on e.experiment_id = i.experiment_id
+      left join development.experiment_progress ep on ep.experiment_id = i.experiment_id
+     order by e.display_order`);
+  const { rows: overrides } = await client.query(`
+    select o.override_id, o.proposal_id, o.reason, o.granted_at, pr.lab_name, i.code as institute,
+           (select full_name from core.users where user_id = o.granted_by) as granted_by,
+           exists (select 1 from development.plans p where p.proposal_id = o.proposal_id) as has_plans
+      from development.eligibility_overrides o
+      join core.proposals pr on pr.proposal_id = o.proposal_id
+      join core.institutes i on i.institute_id = pr.institute_id
+     where o.revoked_at is null order by o.granted_at desc`);
+  const { rows: candidates } = await client.query(`
+    select pr.proposal_id, pr.lab_name, i.code as institute, coalesce(s.decision, '') as decision
+      from core.proposals pr
+      join core.institutes i on i.institute_id = pr.institute_id
+      left join review.selections s on s.proposal_id = pr.proposal_id
+     where not development.is_eligible(pr.proposal_id) order by pr.list_order`);
+  const approval = await one(client, `select boolean_value from development.settings where setting_key = 'plan_approval_required'`);
+  return {
+    approvalRequired: approval?.boolean_value !== false,
+    plans: plans.map(p => ({ id: Number(p.plan_id), proposalId: p.proposal_id, lab: p.lab_name, set: p.set_code, institute: p.institute, domain: p.domain,
+      scope: p.scope, revision: p.revision, submittedBy: p.submitted_by || '', submittedAt: iso(p.submitted_at), experiments: p.experiments,
+      items: items.filter(i => Number(i.plan_id) === Number(p.plan_id)).map(i => ({ experimentId: i.experiment_id, title: i.title, fy: i.planned_fy,
+        startDate: day(i.planned_start_date), reason: i.change_reason || '', replan: i.replan, previousFy: i.previous_fy || '' })) })),
+    overrides: overrides.map(o => ({ id: Number(o.override_id), proposalId: o.proposal_id, lab: o.lab_name, institute: o.institute, reason: o.reason,
+      grantedBy: o.granted_by || '', grantedAt: iso(o.granted_at), hasPlans: o.has_plans })),
+    candidates: candidates.map(c => ({ proposalId: c.proposal_id, lab: c.lab_name, institute: c.institute,
+      decision: { on_hold: 'On Hold', not_selected: 'Not selected' }[c.decision] || 'Pending' }))
+  };
+}
+
+async function reviewDevPlan(client, input) {
+  const approve = input.approve === true;
+  const remarks = String(input.remarks || '').trim().slice(0, 2000);
+  const status = (await one(client, 'select development.review_plan($1, $2, $3, $4) as status',
+    [Number(input.planId), approve, remarks || null, input.revision ?? null])).status;
+  return { success: true, status };
+}
+
+async function setDevApprovalRequired(client, input) {
+  if (typeof input.required !== 'boolean') throw invalid('Choose on or off.');
+  if (!input.required) {
+    // Switching approval off does not approve the plans already waiting.
+    const waiting = Number((await one(client, `select count(*) as n from development.plans where status = 'submitted'`)).n);
+    if (waiting) throw invalid(`${waiting} plan${waiting === 1 ? ' is' : 's are'} waiting for approval. Approve or return ${waiting === 1 ? 'it' : 'them'} first.`);
+  }
+  await client.query(`update development.settings set boolean_value = $1, updated_by = app.current_user_id()
+    where setting_key = 'plan_approval_required'`, [input.required]);
+  return { success: true, required: input.required };
+}
+
+async function grantDevOverride(client, input) {
+  const proposalId = String(input.proposalId || '');
+  const reason = String(input.reason || '').trim();
+  if (!reason) throw invalid('Give the reason this lab may enter development.');
+  if (reason.length > 1000) throw invalid('Keep the reason under 1000 characters.');
+  if (!(await one(client, 'select 1 as ok from core.proposals where proposal_id = $1', [proposalId]))) throw invalid(`Unknown proposal ${proposalId}.`);
+  if ((await one(client, 'select development.is_eligible($1) as ok', [proposalId])).ok) throw invalid(`${proposalId} can already enter development.`);
+  await client.query('insert into development.eligibility_overrides (proposal_id, reason) values ($1, $2)', [proposalId, reason]);
+  return { success: true };
+}
+
+async function revokeDevOverride(client, input) {
+  const row = await one(client, `select o.proposal_id, exists (select 1 from development.plans p where p.proposal_id = o.proposal_id) as has_plans
+    from development.eligibility_overrides o where o.override_id = $1 and o.revoked_at is null`, [Number(input.overrideId)]);
+  if (!row) throw invalid('That permission was already withdrawn. Refresh the page.');
+  if (row.has_plans) throw invalid(`${row.proposal_id} already has a plan, so its permission cannot be withdrawn.`);
+  await client.query('update development.eligibility_overrides set revoked_at = now(), revoked_by = app.current_user_id() where override_id = $1', [Number(input.overrideId)]);
+  return { success: true };
+}
+
+const HANDLERS = { getDevLabs, getDevLab, saveDevPlan, submitDevPlan, discardDevPlan,
+  getDevApprovals, reviewDevPlan, setDevApprovalRequired, grantDevOverride, revokeDevOverride };
 
 export async function developmentAction(data, action, args, session) {
   const input = args[1] ?? {};
@@ -123,6 +215,7 @@ export async function developmentAction(data, action, args, session) {
     return await data.transaction(session, async client => {
       const who = await access(client);
       if (!who.open || !PLANNERS.includes(who.role)) throw new PortalError('Only an Admin or a PIC can plan development.', 403);
+      if (ADMIN_ONLY.has(action) && who.role !== 'admin') throw new PortalError('Only an Admin can do this.', 403);
       return HANDLERS[action](client, input);
     }, { write: DEVELOPMENT_WRITES.has(action) });
   } catch (error) {

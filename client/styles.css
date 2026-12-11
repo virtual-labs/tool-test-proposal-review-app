@@ -338,3 +338,11 @@ button.danger:hover:not(:disabled) { background:#FFDDE1; }
 button.danger-text { color:var(--vl-destructive-on); }
 .dev-prerelease { background:var(--vl-card-peach); }
 #labPlanningCards { margin-bottom:16px; }
+.approval-switch { align-items:center; justify-content:space-between; }
+.approval-switch > span { max-width:70%; }
+.plan-review-table td { text-align:left; vertical-align:top; }
+#planReviewDialog { max-width:760px; }
+#planReviewDialog textarea { min-height:100px; }
+.allow-lab-form { max-width:720px; }
+.allow-lab-form textarea { min-height:80px; }
+.admin-form .actions button, dialog .actions button { flex:none; min-width:0; }

@@ -90,3 +90,50 @@ test('saving is refused while the portal is paused for maintenance', async () =>
   const { call } = await setup({ options: { readOnly: true } });
   await rejects(call('saveDevPlan', { proposalId: 'A_P1', scope: 'partial', items: [] }), 503, /paused/);
 });
+
+test('an Admin approves or returns a plan, and switches approval off only when nothing waits', async () => {
+  const { call } = await setup();
+  const lab = await call('getDevLab', { proposalId: 'A_P1' });
+  const [ohm, kir] = lab.experiments.map(e => e.id);
+  let plan = await call('saveDevPlan', { proposalId: 'A_P1', scope: 'partial', items: [{ experimentId: ohm, fy: '2026-27' }, { experimentId: kir, fy: '2027-28' }] });
+  await call('submitDevPlan', { planId: plan.planId, revision: plan.revision });
+  await rejects(call('getDevApprovals'), 403);
+  let approvals = await call('getDevApprovals', undefined, ADMIN);
+  assert.deepEqual(approvals.plans.map(p => [p.proposalId, p.submittedBy, p.items.map(i => i.fy), p.experiments]), [['A_P1', 'Reviewer', ['2026-27', '2027-28'], 3]]);
+  await rejects(call('setDevApprovalRequired', { required: false }, ADMIN), 400, /1 plan is waiting/);
+  await rejects(call('reviewDevPlan', { planId: plan.planId, approve: false }, ADMIN), 400, /Say why/);
+  await call('reviewDevPlan', { planId: plan.planId, approve: false, remarks: 'Start Kirchhoff this year', revision: approvals.plans[0].revision }, ADMIN);
+  assert.deepEqual([(await call('getDevLab', { proposalId: 'A_P1' })).plan.status, (await call('getDevLab', { proposalId: 'A_P1' })).plan.remarks], ['returned', 'Start Kirchhoff this year']);
+  plan = await call('saveDevPlan', { proposalId: 'A_P1', scope: 'partial', revision: (await call('getDevLab', { proposalId: 'A_P1' })).plan.revision,
+    items: [{ experimentId: ohm, fy: '2026-27' }, { experimentId: kir, fy: '2026-27' }] });
+  await call('submitDevPlan', { planId: plan.planId, revision: plan.revision });
+  approvals = await call('getDevApprovals', undefined, ADMIN);
+  await rejects(call('reviewDevPlan', { planId: plan.planId, approve: true, revision: approvals.plans[0].revision - 1 }, ADMIN), 409);
+  assert.equal((await call('reviewDevPlan', { planId: plan.planId, approve: true, revision: approvals.plans[0].revision }, ADMIN)).status, 'approved');
+  assert.equal((await call('getDevLabs')).labs[0].labStatus, 'planned');
+  await call('setDevApprovalRequired', { required: false }, ADMIN);
+  assert.equal((await call('getDevApprovals', undefined, ADMIN)).approvalRequired, false);
+  await rejects(call('setDevApprovalRequired', { required: true }), 403);
+});
+
+test('an Admin lets a lab that was not selected into development, with a reason, and can withdraw it until it is planned', async () => {
+  const { call } = await setup();
+  let data = await call('getDevApprovals', undefined, ADMIN);
+  assert.deepEqual(data.candidates.map(c => [c.proposalId, c.decision]), [['A_P2', 'Pending']]);
+  await rejects(call('grantDevOverride', { proposalId: 'A_P2', reason: ' ' }, ADMIN), 400, /reason/);
+  await rejects(call('grantDevOverride', { proposalId: 'A_P1', reason: 'x' }, ADMIN), 400, /already enter/);
+  await rejects(call('grantDevOverride', { proposalId: 'A_P2', reason: 'x' }), 403);
+  await call('grantDevOverride', { proposalId: 'A_P2', reason: 'Requested by the ministry' }, ADMIN);
+  data = await call('getDevApprovals', undefined, ADMIN);
+  assert.deepEqual([data.candidates.length, data.overrides.map(o => [o.proposalId, o.reason, o.grantedBy, o.hasPlans])], [0, [['A_P2', 'Requested by the ministry', 'Admin', false]]]);
+  assert.deepEqual((await call('getDevLabs', undefined, ADMIN)).labs.find(l => l.id === 'A_P2').selection, 'Allowed by Admin');
+  await call('revokeDevOverride', { overrideId: data.overrides[0].id }, ADMIN);
+  await rejects(call('revokeDevOverride', { overrideId: data.overrides[0].id }, ADMIN), 400, /already withdrawn/);
+  // Once the lab has a plan, the permission stays.
+  await call('grantDevOverride', { proposalId: 'A_P2', reason: 'Again' }, ADMIN);
+  const diodes = (await call('getDevLab', { proposalId: 'A_P2' }, ADMIN)).experiments[0].id;
+  await call('saveDevPlan', { proposalId: 'A_P2', scope: 'partial', items: [{ experimentId: diodes, fy: '2026-27' }] }, ADMIN);
+  const again = (await call('getDevApprovals', undefined, ADMIN)).overrides[0];
+  assert.equal(again.hasPlans, true);
+  await rejects(call('revokeDevOverride', { overrideId: again.id }, ADMIN), 400, /already has a plan/);
+});
