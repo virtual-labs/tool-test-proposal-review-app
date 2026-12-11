@@ -1,6 +1,7 @@
 import { createDomain } from './domain.js';
 import { reviewPdf } from './pdf.js';
 import { PortalError } from './errors.js';
+import { ADMIN_READS, ADMIN_WRITES, adminAction } from './admin.js';
 import { sendEmail } from './email.js';
 export const DATA_SHEETS=['Proposals','Users','Completed Reviews','Draft Reviews'];
 export const WRITE_ACTIONS=new Set(['saveReviewSharing','saveProposalSelections','saveDraft','submitToLdc','submitReview','autoRankProposals','saveRankJustification','saveRankings']);
@@ -8,7 +9,19 @@ export const READ_ACTIONS=new Set(['getSummaryData','getInitialData','getProposa
 export class Portal {
   constructor(settings,data,auth,mailer=sendEmail){Object.assign(this,{settings,data,auth,mailer});}
   registeredUser(email) { return this.data.registeredUser(email); }
+  // Admin management (users, assignments, experiments) works on the tables directly.
+  async admin(action,args,session) {
+    const write=ADMIN_WRITES.has(action);
+    if(write && this.settings.readOnly)throw new PortalError('Saving is paused for maintenance. Your changes have not been saved; please keep this page open and try again later.',503);
+    try{return await adminAction(this.data,action,args,session);}
+    catch(error){
+      if(error instanceof PortalError || !write)throw error;
+      console.error('DATABASE_WRITE_FAILED',{code:error.code,message:error.message});
+      throw new PortalError('Could not save the change. Refresh and check before retrying.',503);
+    }
+  }
   async execute(action,args,session) {
+    if(ADMIN_READS.has(action)||ADMIN_WRITES.has(action))return this.admin(action,args,session);
     if(!READ_ACTIONS.has(action)&&!WRITE_ACTIONS.has(action))throw new PortalError('Invalid portal action.');
     if(args.length>2 || (args[1]!=null && (typeof args[1]!=='object'||Array.isArray(args[1]))) && WRITE_ACTIONS.has(action))throw new PortalError('Invalid action arguments.');
     const write=WRITE_ACTIONS.has(action),emails=[];

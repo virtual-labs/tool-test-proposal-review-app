@@ -1,22 +1,23 @@
 import {test,expect} from '@playwright/test';
-import {readFileSync} from 'node:fs';
-const referenceCss=readFileSync(new URL('./fixtures/original-portal.css',import.meta.url),'utf8');
 async function login(page,email){await page.goto('/');await page.locator('#email').fill(email);await page.locator('#sendBtn').click();await expect(page.locator('#otpForm')).toBeVisible();const {code}=await(await page.request.get('/__test/mailbox?email='+encodeURIComponent(email))).json();await page.locator('#otp').fill(code);await page.locator('#verifyBtn').click();await expect(page.locator('#appNav')).toBeVisible();}
-test('original portal layout with restored palette and all role screens at desktop and mobile widths',async({page,request,context})=>{
+test('VLabs theme (Palette A) and the top bar, sidebar and footer on every role screen at desktop and mobile widths',async({page,request})=>{
  test.setTimeout(180000);
  await request.post('/__test/reset');
- const reference=await context.newPage();await reference.setContent(`<style>${referenceCss}</style><main><div class="dashboard-intro"><h2>Dashboard</h2></div><button class="secondary compact">Navigation</button><div class="stat red"><strong>1</strong></div></main>`);
  for(const width of [1440,390]){
-  await page.setViewportSize({width,height:1000});await reference.setViewportSize({width,height:1000});
-  await page.bringToFront();await page.goto('/');await expect(page.locator('#loginCard')).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('font-family',await reference.locator('body').evaluate(e=>getComputedStyle(e).fontFamily));
-  await expect(page.locator('body')).toHaveCSS('color','rgb(37, 59, 67)');
+  await page.setViewportSize({width,height:1000});
+  await page.goto('/');await expect(page.locator('#loginCard')).toBeVisible();
+  // Theme tokens: navy text on the page grey, a navy top bar and footer, a saffron primary action.
+  await expect(page.locator('body')).toHaveCSS('color','rgb(28, 43, 64)');
+  await expect(page.locator('body')).toHaveCSS('background-color','rgb(247, 248, 250)');
+  await expect(page.locator('#appHeader')).toHaveCSS('background-color','rgb(28, 43, 64)');
+  await expect(page.locator('#appFooter')).toHaveCSS('background-color','rgb(28, 43, 64)');
+  await expect(page.locator('#sendBtn')).toHaveCSS('background-color','rgb(232, 147, 10)');
   await page.screenshot({path:`test-results/ui-login-${width}.png`,fullPage:true});
   for(const [email,role] of [['ldc@example.com','ldc'],['admin@example.com','admin'],['assistant@example.com','assistant']]){
    await request.post('/__test/clear-limits');await login(page,email);await page.locator(role==='admin'?'#adminBtn':'#workspaceBtn').click();
-   await expect(page.locator('.dashboard-intro h2').first()).toHaveCSS('font-size',await reference.locator('h2').evaluate(e=>getComputedStyle(e).fontSize));
-   if(width===390)expect((await page.locator('.brand-copy').boundingBox()).width).toBeGreaterThan(200);
-   await expect(page.locator('#appNav button').first()).toHaveCSS('padding',role==='admin'&&width>=1100?'8px 5px':'8px 14px');
+   if(width===390)expect((await page.locator('#appHeader .brand-copy').boundingBox()).width).toBeGreaterThan(200);
+   await expect(page.locator('#appNav button[aria-current="page"]')).toHaveCSS('background-color','rgb(255, 246, 232)');
+   await expect(page.locator('#appNav .nav-section').first()).toHaveText('Proposal Review');
    for(const nav of await page.locator('#appNav button:not(#refreshBtn)').all()){
     await nav.click();await expect(page.getByRole('status').filter({hasText:/Loading/})).toHaveCount(0);
     const id=await nav.getAttribute('id');await page.screenshot({path:`test-results/ui-${role}-${id}-${width}.png`,fullPage:true});
@@ -30,5 +31,4 @@ test('original portal layout with restored palette and all role screens at deskt
    await page.locator('#logoutBtn').click();await expect(page.locator('#loginCard')).toBeVisible();
   }
  }
- await reference.close();
 });

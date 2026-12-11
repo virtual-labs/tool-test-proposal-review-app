@@ -1,0 +1,678 @@
+/*
+ * =============================================================
+ * Virtual Labs — Shared UI Theme  (Palette A: Slate & Saffron)
+ * Version 2.0 · 27 Nov 2026
+ * =============================================================
+ *
+ * DROP-IN USAGE
+ * -------------
+ * 1. Copy this file to your project: client/vlabs-theme.css
+ * 2. Add ONE line at the very top of your existing styles.css:
+ *      @import './vlabs-theme.css';
+ *    The import must precede all other rules so your tool-
+ *    specific rules still win via the cascade.
+ * 3. Run your normal build. No other changes are required.
+ *
+ * PER-TOOL OVERRIDES
+ * ------------------
+ * Override any token in your own stylesheet after the import:
+ *
+ *   :root { --vl-primary: #2A6496; }
+ *
+ * All component styles read from these variables, so one
+ * override cascades through every element automatically.
+ *
+ * FOUR-TIER BUTTON SYSTEM (finalised 27 Nov 2026)
+ * ------------------------------------------------
+ * Tier 1  PRIMARY   Saffron #E8930A    — ONE decisive CTA per screen
+ *                                        (Save, Submit, Generate)
+ * Tier 2  SECONDARY Medium navy #2E4A63 — Toolbar bulk actions
+ *                                        (Download, Select All, Clear)
+ * Tier 3  TERTIARY  Grey-blue #EEF1F5  — In-table reference actions
+ *                                        (View Proposal, View Review)
+ * Tier 4  UTILITY   See below          — Help, Sign out, Refresh
+ *
+ * Never apply Tier 1 to more than one button per visible screen.
+ * Table row buttons are always Tier 3, never Tier 1 or 2.
+ *
+ * UTILITY BUTTONS (Help, Sign out, Refresh) — finalised X1 style
+ * ---------------------------------------------------------------
+ * Help and Sign out sit on the navy header and use ghost style:
+ * translucent white fill, white border, white text.
+ * Refresh sits on the page background and uses grey-blue ghost:
+ * same #EEF1F5 secondary background, #C8D3DE border, navy text.
+ *
+ * SECTION CARD PATTERN
+ * --------------------
+ * Every content block follows this structure:
+ *   .section           → border + shadow, sits on --vl-page grey
+ *   .section-head      → navy #1C2B40 background, white title text
+ *   .section-body      → white #FFFFFF data surface
+ * The navy section header is what makes sections structurally
+ * distinct. Do not use a plain white card — it loses the Palette A
+ * identity immediately.
+ *
+ * SECTION HEADER BUTTONS
+ * ----------------------
+ * Buttons placed inside .section-head (e.g. Ranking Guidelines)
+ * use Tier 1 primary saffron. They sit on the navy background,
+ * so the contrast is high and correct.
+ *
+ * TABLE HEADERS
+ * -------------
+ * thead background: --vl-page grey (not white — creates visible
+ * separation from white tbody rows).
+ * th text: --vl-text navy, uppercase, font-weight 700.
+ * th border-bottom: 2px solid --vl-border (clear structural line).
+ * Sorted column: saffron bottom border + saffron sort arrow.
+ * Plain numbers in table cells are NOT links; only genuinely
+ * interactive elements receive --vl-primary saffron colour.
+ *
+ * SEMANTIC PASTELS — DO NOT REMAP
+ * --------------------------------
+ * .stat.mint / .stat.peach / .stat.red carry status meaning
+ * across all VLabs tools. Their colours are intentionally outside
+ * the saffron family so status signals stay unambiguous.
+ * Mint  #DEEEE2 = Reviewed / Completed / Selected
+ * Peach #F7E8DC = Draft / Ranked / In-progress
+ * Pink  #F7DFDF = Pending / Unranked / Scheduled
+ * Only remap if the category meaning itself changes.
+ *
+ * TYPOGRAPHY
+ * ----------
+ * System font stack with Arial as last-resort fallback.
+ * Keeps the tool readable on systems without system fonts.
+ *
+ * ACCESSIBILITY
+ * -------------
+ * --vl-focus is the keyboard focus outline. Do not change it
+ * without verifying the new colour meets WCAG 2.1 AA contrast
+ * (3:1 minimum) against both --vl-page and --vl-surface.
+ * Never remove the focus outline entirely.
+ *
+ * WHAT THIS FILE CONTROLS
+ * -----------------------
+ * Design tokens · Body defaults · Typography helpers
+ * All four button tiers · Form inputs · Section card pattern
+ * Tables · Navigation · Stat cards · Feedback messages
+ * Dialogs · Loading spinner · Links · Footer
+ *
+ * WHAT THIS FILE DOES NOT CONTROL
+ * --------------------------------
+ * Layout (max-width, margins, padding, grid columns)
+ * Component-specific IDs (#loginCard, #proposalCard, etc.)
+ * Tool-specific column widths and table layout rules
+ * Responsive breakpoints and mobile overrides
+ * Inline styles set by React components
+ * =============================================================
+ */
+
+
+/* ── 1. DESIGN TOKENS ────────────────────────────────────────── */
+
+:root {
+
+  /* ── Primary (Tier 1) — saffron
+     Use on ONE decisive CTA per screen only.
+     Never as a background, never on more than one button. */
+  --vl-primary:            #E8930A;
+  --vl-primary-hover:      #D4810A;
+  --vl-primary-subtle:     #FFF6E8;   /* active nav/tab bg, active filter tag */
+  --vl-primary-border:     #E8930A;   /* active nav/tab border */
+  --vl-primary-on:         #FFFFFF;   /* text on primary bg */
+
+  /* ── Secondary (Tier 2) — medium navy
+     Toolbar bulk actions: Download, Select All, Clear Selection,
+     Generate Rankings. White text on medium navy. */
+  --vl-secondary:          #2E4A63;
+  --vl-secondary-hover:    #243D54;
+  --vl-secondary-on:       #FFFFFF;
+
+  /* ── Tertiary (Tier 3) — grey-blue
+     In-table reference actions: View Proposal, View Review.
+     Navy text on very light grey-blue. */
+  --vl-tertiary:           #EEF1F5;
+  --vl-tertiary-hover:     #E2E7EF;
+  --vl-tertiary-border:    #C8D3DE;
+  --vl-tertiary-on:        #1C2B40;
+
+  /* ── Utility (Tier 4) — Help, Sign out (on navy header)
+     Ghost style: translucent white on navy background. */
+  --vl-utility-bg:         rgba(255, 255, 255, 0.10);
+  --vl-utility-bg-hover:   rgba(255, 255, 255, 0.18);
+  --vl-utility-border:     rgba(255, 255, 255, 0.22);
+  --vl-utility-on:         rgba(255, 255, 255, 0.90);
+
+  /* ── Refresh button (on page background, not header) */
+  --vl-refresh-bg:         #EEF1F5;
+  --vl-refresh-hover:      #E2E7EF;
+  --vl-refresh-border:     #C8D3DE;
+  --vl-refresh-on:         #1C2B40;
+
+  /* ── Destructive — pale red. Delete / Cancel confirmations. */
+  --vl-destructive:        #FFEBEE;
+  --vl-destructive-border: #F5A0A8;
+  --vl-destructive-on:     #C62828;
+
+  /* ── Text */
+  --vl-text:               #1C2B40;   /* all headings and primary body copy */
+  --vl-text-muted:         #6B7A8F;   /* secondary copy, timestamps, slugs */
+  --vl-text-eyebrow:       #1C2B40;   /* table column headers — navy, not grey */
+
+  /* ── Surfaces */
+  --vl-navy:               #1C2B40;   /* topnav, section headers, footer */
+  --vl-page:               #F7F8FA;   /* workspace / page background */
+  --vl-surface:            #FFFFFF;   /* table rows, form fields, card body */
+
+  /* ── Borders and dividers */
+  --vl-border:             #DDE3EB;   /* section cards, tables, dialogs */
+  --vl-border-input:       #AEB9C8;   /* form field borders */
+  --vl-divider:            #DDE3EB;   /* table row dividers */
+  --vl-table-head-border:  2px solid #DDE3EB; /* clear separation, thead→tbody */
+
+  /* ── Navigation */
+  --vl-nav-tab-bg:         #EEF1F5;   /* inactive tab background */
+  --vl-nav-tab-border:     #C8D3DE;   /* inactive tab border */
+  --vl-nav-tab-on:         #1C2B40;   /* inactive tab text */
+  --vl-nav-active-bg:      #FFF6E8;   /* active tab background */
+  --vl-nav-active-border:  #E8930A;   /* active tab border */
+  --vl-nav-active-on:      #1C2B40;   /* active tab text */
+
+  /* ── Dashboard stat cards — semantic pastels */
+  --vl-card-mint:          #DEEEE2;   /* Reviewed / Completed / Selected */
+  --vl-card-peach:         #F7E8DC;   /* Draft / Ranked / In-progress */
+  --vl-card-pink:          #F7DFDF;   /* Pending / Unranked / Scheduled */
+  --vl-card-text:          #1C2B40;
+  --vl-card-active-border: #E8930A;   /* saffron border on selected stat card */
+
+  /* ── Feedback messages */
+  --vl-error-bg:           #FCE8E6;
+  --vl-error-text:         #971B13;
+  --vl-notice-bg:          #EAF2FD;
+  --vl-notice-text:        #214D80;
+  --vl-success-bg:         #E6F4EA;
+  --vl-success-text:       #176335;
+
+  /* ── Loading spinner */
+  --vl-spinner-track:      #C7D8ED;
+  --vl-spinner-accent:     #E8930A;
+
+  /* ── Accessibility — do not change without contrast check */
+  --vl-focus:              #91BCF1;
+
+  /* ── Elevation */
+  --vl-shadow-card:        0 2px 16px #1C2B4010;
+  --vl-backdrop:           #1C2B4066;  /* dialog overlay at 40% opacity */
+
+  /* ── Typography */
+  --vl-font:               -apple-system, BlinkMacSystemFont, "Segoe UI",
+                           Arial, sans-serif;
+  --vl-font-size:          16px;
+  --vl-line-height:        1.5;
+
+  /* ── Sort indicators */
+  --vl-sort-active:        #E8930A;   /* saffron on sorted column */
+  --vl-sort-idle:          #C8D3DE;   /* grey on hover-only unsorted column */
+}
+
+
+/* ── 2. BASE RESET ───────────────────────────────────────────── */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--vl-page);
+  color: var(--vl-text);
+  font: var(--vl-font-size) / var(--vl-line-height) var(--vl-font);
+}
+
+
+/* ── 3. TYPOGRAPHY HELPERS ───────────────────────────────────── */
+
+.muted {
+  color: var(--vl-text-muted);
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--vl-text-eyebrow);
+  margin-bottom: 6px;
+}
+
+/* Links — saffron. Only on genuinely interactive elements.
+   Plain data values in tables must NOT use this colour. */
+a {
+  color: var(--vl-primary);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+
+/* ── 4. TOPNAV ───────────────────────────────────────────────── */
+
+/* The navy topnav is the structural anchor of every page.
+   It must be the darkest element on screen at all times. */
+.brand,
+#appHeader,
+.topnav {
+  background: var(--vl-navy);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Title and subtitle text on the navy header */
+.brand h1,
+.brand .brand-title,
+.topnav .nav-title {
+  color: #FFFFFF;
+  font-size: 17px;
+  font-weight: 700;
+}
+.brand p,
+.brand .brand-sub,
+.topnav .nav-sub {
+  color: rgba(255, 255, 255, 0.50);
+  font-size: 12px;
+  margin: 0;
+}
+
+
+/* ── 5. BUTTON SYSTEM ────────────────────────────────────────── */
+
+/* ── Tier 1: Primary — saffron. ONE per screen. ── */
+button,
+.link {
+  background: var(--vl-primary);
+  color: var(--vl-primary-on);
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+button:hover,
+.link:hover {
+  background: var(--vl-primary-hover);
+}
+button:disabled,
+.link:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ── Tier 2: Secondary — medium navy toolbar actions ── */
+.secondary,
+button.secondary {
+  background: var(--vl-secondary);
+  color: var(--vl-secondary-on);
+  border: none;
+}
+.secondary:hover,
+button.secondary:hover {
+  background: var(--vl-secondary-hover);
+}
+
+/* ── Tier 3: Tertiary — grey-blue in-table actions ── */
+/* Applied to: View Proposal, View Review, and all td buttons */
+button.view-action,
+a.view-action,
+td button,
+td button.compact,
+td a.link,
+.tertiary {
+  background: var(--vl-tertiary);
+  color: var(--vl-tertiary-on);
+  border: 1px solid var(--vl-tertiary-border);
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: pointer;
+  text-decoration: none;
+  font-family: var(--vl-font);
+  line-height: var(--vl-line-height);
+}
+button.view-action:hover,
+a.view-action:hover,
+td button:hover,
+.tertiary:hover {
+  background: var(--vl-tertiary-hover);
+}
+
+/* ── Tier 4: Utility — Help, Sign out (on navy header) ── */
+.brand .secondary,
+#appHeader .secondary,
+.topnav .utility,
+button.utility {
+  background: var(--vl-utility-bg);
+  color: var(--vl-utility-on);
+  border: 1px solid var(--vl-utility-border);
+}
+.brand .secondary:hover,
+#appHeader .secondary:hover,
+button.utility:hover {
+  background: var(--vl-utility-bg-hover);
+}
+
+/* ── Refresh button (on page, not header) ── */
+#appNav #refreshBtn,
+button.refresh {
+  background: var(--vl-refresh-bg);
+  color: var(--vl-refresh-on);
+  border: 1px solid var(--vl-refresh-border);
+}
+#appNav #refreshBtn:hover,
+button.refresh:hover {
+  background: var(--vl-refresh-hover);
+}
+
+/* ── Destructive — pale red ── */
+.destructive {
+  background: var(--vl-destructive);
+  color: var(--vl-destructive-on);
+  border: 1px solid var(--vl-destructive-border);
+}
+
+
+/* ── 6. FORM INPUTS ──────────────────────────────────────────── */
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid var(--vl-border-input);
+  background: var(--vl-surface);
+  border-radius: 6px;
+  padding: 11px;
+  font: inherit;
+  color: var(--vl-text);
+}
+/* Compact selects (Set picker, Rank picker, role picker) */
+select.compact,
+.set-sel {
+  background: var(--vl-tertiary);
+  border: 1px solid var(--vl-tertiary-border);
+  color: var(--vl-tertiary-on);
+  padding: 6px 10px;
+  width: auto;
+}
+textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+/* Keyboard focus — required for accessibility */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--vl-focus);
+  outline-offset: 2px;
+}
+
+
+/* ── 7. SECTION CARD PATTERN ─────────────────────────────────── */
+
+/* Every content block uses this pattern.
+   The navy section header is mandatory — it creates the
+   structural distinction that defines Palette A. */
+.section {
+  border: 1px solid var(--vl-border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--vl-shadow-card);
+  margin-bottom: 24px;
+}
+.section-head {
+  background: var(--vl-navy);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+.section-body {
+  background: var(--vl-surface);
+  padding: 20px;
+}
+
+/* Legacy .card — white surface card without navy header.
+   Only use for standalone surfaces (login panel, rank summary
+   box) where the section-head pattern is not appropriate. */
+.card {
+  background: var(--vl-surface);
+  border: 1px solid var(--vl-border);
+  border-radius: 14px;
+  box-shadow: var(--vl-shadow-card);
+}
+
+
+/* ── 8. TABLES ───────────────────────────────────────────────── */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+/* thead: page-grey background creates visible separation from
+   white tbody. Navy text at uppercase small-caps. */
+thead {
+  background: var(--vl-page);
+}
+th {
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--vl-text-eyebrow);    /* navy */
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: var(--vl-table-head-border);
+  white-space: nowrap;
+  text-align: center;
+}
+td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--vl-divider);
+  color: var(--vl-text);
+  vertical-align: middle;
+  text-align: center;
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+tr:hover td {
+  background: #F7F8FB;
+}
+
+/* Sort column interactive button inside <th> */
+th .sort-column {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  margin: 0; padding: 0; border: 0;
+  text-align: inherit;
+  width: auto; min-width: 0;
+  cursor: pointer;
+}
+/* Idle sort indicator — appears on hover only */
+.sort-indicator {
+  margin-left: 4px;
+  font-size: 10px;
+  color: var(--vl-sort-idle);
+}
+/* Active sorted column */
+th[aria-sort="ascending"]  .sort-indicator,
+th[aria-sort="descending"] .sort-indicator {
+  color: var(--vl-sort-active);
+}
+th[aria-sort="ascending"],
+th[aria-sort="descending"] {
+  border-bottom-color: var(--vl-sort-active);
+}
+
+/* Total / summary rows */
+.total-row td {
+  font-weight: 700;
+  background: var(--vl-page);
+  color: var(--vl-text);
+}
+
+
+/* ── 9. NAVIGATION ───────────────────────────────────────────── */
+
+/* All nav tab buttons — inactive state */
+#appNav button,
+.tabs button {
+  background: var(--vl-nav-tab-bg);
+  border: 1px solid var(--vl-nav-tab-border);
+  color: var(--vl-nav-tab-on);
+  font-weight: 500;
+}
+#appNav button:hover,
+.tabs button:hover {
+  background: var(--vl-tertiary-hover);
+}
+
+/* Active nav tab */
+#appNav button[aria-current="page"],
+.tabs button[aria-selected="true"] {
+  background: var(--vl-nav-active-bg);
+  border-color: var(--vl-nav-active-border);
+  color: var(--vl-nav-active-on);
+}
+
+/* Role picker dropdown */
+.role-picker,
+select[name="role"] {
+  background: var(--vl-tertiary);
+  border: 1px solid var(--vl-tertiary-border);
+  color: var(--vl-tertiary-on);
+  width: auto;
+  padding: 7px 12px;
+}
+
+
+/* ── 10. DASHBOARD STAT CARDS ────────────────────────────────── */
+
+.stat {
+  color: var(--vl-card-text);
+  border: 2px solid transparent;
+  border-radius: 12px;
+}
+/* Semantic status pastels */
+.stat.mint  { background: var(--vl-card-mint);  }
+.stat.peach { background: var(--vl-card-peach); }
+.stat.red   { background: var(--vl-card-pink);  }
+
+/* Selected / active stat card */
+.stat[aria-pressed="true"] {
+  border-color: var(--vl-card-active-border);
+}
+
+
+/* ── 11. FEEDBACK MESSAGES ───────────────────────────────────── */
+
+#error   { background: var(--vl-error-bg);   color: var(--vl-error-text);   }
+#notice  { background: var(--vl-notice-bg);  color: var(--vl-notice-text);  }
+.success { background: var(--vl-success-bg); color: var(--vl-success-text); }
+
+.message {
+  padding: 14px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  white-space: pre-line;
+}
+
+
+/* ── 12. DIALOGS ─────────────────────────────────────────────── */
+
+dialog {
+  border: 1.5px solid var(--vl-navy);
+  border-radius: 16px;
+  padding: 26px;
+  color: var(--vl-text);
+  background: var(--vl-surface);
+  box-shadow: 0 8px 48px #1C2B4030;
+}
+dialog::backdrop {
+  background: var(--vl-backdrop);
+}
+
+
+/* ── 13. FOOTER ──────────────────────────────────────────────── */
+
+/* Footer mirrors the topnav: navy background, pale text, saffron links.
+   This frames the page with matching dark anchors top and bottom. */
+footer,
+#appFooter {
+  background: var(--vl-navy);
+  padding: 14px 24px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
+  margin-top: 40px;
+}
+footer a,
+#appFooter a {
+  color: var(--vl-primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+footer a:hover,
+#appFooter a:hover {
+  text-decoration: underline;
+}
+
+
+/* ── 14. LOADING SPINNER ─────────────────────────────────────── */
+
+.loading-indicator {
+  color: var(--vl-text-muted);
+  padding: 8px 0;
+}
+.loading-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border: 2px solid var(--vl-spinner-track);
+  border-top-color: var(--vl-spinner-accent);
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: vl-spin 0.8s linear infinite;
+}
+@keyframes vl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner { animation: none; }
+}
+
+
+/* ── END OF VLABS-THEME.CSS v2.0 ────────────────────────────── */

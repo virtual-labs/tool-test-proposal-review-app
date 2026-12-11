@@ -134,6 +134,7 @@ export class TestDatabase {
 
   async withSnapshot(...args) { await this.ready; return this.data.withSnapshot(...args); }
   async snapshot(...args) { await this.ready; return this.data.snapshot(...args); }
+  async transaction(...args) { await this.ready; return this.data.transaction(...args); }
   async registeredUser(email) { await this.ready; return this.data.registeredUser(email); }
   async close() { const db = await this.ready; open.delete(db); await db.close(); }
 }
