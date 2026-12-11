@@ -346,3 +346,8 @@ button.danger-text { color:var(--vl-destructive-on); }
 .allow-lab-form { max-width:720px; }
 .allow-lab-form textarea { min-height:80px; }
 .admin-form .actions button, dialog .actions button { flex:none; min-width:0; }
+.developer-form { max-width:720px; }
+.assign-developer-table td { vertical-align:middle; }
+.assign-developer-table select { min-width:200px; }
+.assign-developer-table input { min-width:160px; }
+.assign-developer-table button { margin:0; }

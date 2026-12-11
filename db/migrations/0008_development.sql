@@ -598,6 +598,13 @@ begin
          and ur.module_code = 'development' and ur.revoked_at is null) then
     perform development.fail('That person is not an active Lab Developer.');
   end if;
+  if p_user_id is not null and not app.has_role('admin', 'development')
+     and (select institute_id from core.users where user_id = p_user_id) is distinct from development.proposal_institute(v_proposal) then
+    perform development.fail('A PIC can assign only developers of their own institute.');
+  end if;
+  if p_user_id is not null and not exists (select 1 from development.experiment_progress where experiment_id = p_experiment_id) then
+    perform development.fail(p_experiment_id || ' has not entered development yet. Its plan must be approved first.');
+  end if;
   select * into v_current from development.developer_assignments where experiment_id = p_experiment_id and assigned_to is null for update;
   if found and v_current.developer_user_id = p_user_id and v_current.team_name is not distinct from nullif(btrim(coalesce(p_team_name, '')), '') then
     return;
@@ -610,6 +617,87 @@ begin
     insert into development.developer_assignments (experiment_id, developer_user_id, team_name, assigned_by)
     values (p_experiment_id, p_user_id, nullif(btrim(coalesce(p_team_name, '')), ''), app.current_user_id());
   end if;
+end
+$$;
+
+-- Gives someone Lab Developer access (decision 10): an Admin for any institute, a PIC
+-- for their own. A new person is added as a user of that institute. Returns their user id.
+create function development.add_developer(p_email text, p_full_name text, p_institute_id smallint default null) returns uuid
+language plpgsql security definer set search_path = pg_catalog as $$
+declare
+  v_email text := lower(btrim(coalesce(p_email, '')));
+  v_name text := btrim(coalesce(p_full_name, ''));
+  v_institute smallint;
+  v_user core.users;
+begin
+  if app.has_role('admin', 'development') then
+    v_institute := p_institute_id;
+  elsif app.has_role('pic', 'development') then
+    v_institute := app.user_institute();
+  else
+    perform development.fail('Only an Admin or a PIC can give Lab Developer access.', 'insufficient_privilege');
+  end if;
+  if v_institute is null or not exists (select 1 from core.institutes where institute_id = v_institute) then
+    perform development.fail('Choose the developer''s institute.');
+  end if;
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' then
+    perform development.fail('Enter a valid email address.');
+  end if;
+  select * into v_user from core.users where email = v_email for update;
+  if found then
+    if v_user.status <> 'active' then
+      perform development.fail(v_user.full_name || ' was removed from the portal. Ask an Admin to restore them first.');
+    end if;
+    if v_user.institute_id is distinct from v_institute and not app.has_role('admin', 'development') then
+      perform development.fail(v_user.full_name || ' belongs to another institute. Ask an Admin.');
+    end if;
+    if v_user.institute_id is null then
+      update core.users set institute_id = v_institute where user_id = v_user.user_id;
+    end if;
+  else
+    if v_name = '' then
+      perform development.fail('Enter the developer''s name.');
+    end if;
+    -- Reviewers are matched by name in Proposal Review, so active names stay unique.
+    if exists (select 1 from core.users where status = 'active' and lower(btrim(full_name)) = lower(v_name)) then
+      perform development.fail('Another active user is already called ' || v_name || '. Add something to tell them apart.');
+    end if;
+    insert into core.users (email, full_name, institute_id) values (v_email, v_name, v_institute) returning * into v_user;
+  end if;
+  if not exists (select 1 from core.user_roles where user_id = v_user.user_id and role_code = 'lab_developer'
+                  and module_code = 'development' and revoked_at is null) then
+    insert into core.user_roles (user_id, role_code, module_code, institute_id, is_primary, granted_by)
+    values (v_user.user_id, 'lab_developer', 'development', v_institute,
+            not exists (select 1 from core.user_roles where user_id = v_user.user_id and revoked_at is null and is_primary),
+            app.current_user_id());
+  end if;
+  return v_user.user_id;
+end
+$$;
+
+-- Ends someone's Lab Developer access. Their experiments must be given to someone else first;
+-- the history of what they developed stays.
+create function development.remove_developer(p_user_id uuid) returns void
+language plpgsql security definer set search_path = pg_catalog as $$
+declare
+  v_role core.user_roles;
+  v_count integer;
+begin
+  select * into v_role from core.user_roles where user_id = p_user_id and role_code = 'lab_developer'
+     and module_code = 'development' and revoked_at is null for update;
+  if not found then
+    perform development.fail('That person does not have Lab Developer access.');
+  end if;
+  if not (app.has_role('admin', 'development')
+          or (app.has_role('pic', 'development') and (select institute_id from core.users where user_id = p_user_id) = app.user_institute())) then
+    perform development.fail('Only an Admin or the institute''s PIC can remove a developer.', 'insufficient_privilege');
+  end if;
+  select count(*) into v_count from development.developer_assignments where developer_user_id = p_user_id and assigned_to is null;
+  if v_count > 0 then
+    perform development.fail(format('This developer is still assigned to %s experiment%s. Assign %s to someone else first.',
+      v_count, case when v_count = 1 then '' else 's' end, case when v_count = 1 then 'it' else 'them' end));
+  end if;
+  update core.user_roles set revoked_at = now(), is_primary = false where user_role_id = v_role.user_role_id;
 end
 $$;
 

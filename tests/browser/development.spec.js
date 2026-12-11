@@ -70,3 +70,26 @@ test('an Admin returns a plan, the PIC resubmits it, the Admin approves it; a no
  await page.locator('#devPlanningBtn').click();await page.getByLabel('Show labs that were not selected').check();
  await expect(page.getByRole('table',{name:'Labs',exact:true}).locator('tr',{hasText:'A_P2'})).toContainText('Allowed by Admin');
 });
+
+test('a PIC gives a new person Lab Developer access and assigns them to a planned experiment',async({page,request})=>{
+ await request.post('/__test/reset?development=true');await login(page,'admin@example.com');
+ await page.locator('#devApprovalsBtn').click();await page.locator('#approvalSwitchBtn').click();await page.locator('#confirmApprovalOffBtn').click();await expect(page.locator('#approvalSwitchBtn')).toHaveText('Switch approval on');
+ await page.locator('#logoutBtn').click();await login(page,'ldc@example.com');await page.locator('#roleSelector').selectOption('PIC');
+ await page.locator('#devDevelopersBtn').click();
+ await page.locator('#developerName').fill('Asha Rao');await page.locator('#developerEmail').fill('asha@example.com');await page.locator('#addDeveloperBtn').click();
+ await expect(page.locator('#notice')).toContainText('Asha Rao now has Lab Developer access');
+ await expect(page.getByRole('table',{name:'Lab Developers',exact:true})).toContainText('asha@example.com');
+ await page.screenshot({path:'test-results/dev-developers.png',fullPage:true});
+ await page.locator('#devPlanningBtn').click();await page.getByRole('table',{name:'Labs',exact:true}).locator('tbody tr',{hasText:'A_P1'}).getByRole('button',{name:'Plan',exact:true}).click();
+ await expect(page.locator('#labDevelopers')).toHaveCount(0);
+ await page.getByLabel('Include EXP-0001').check();await page.locator('#submitPlanBtn').click();await page.locator('#confirmSubmitPlanBtn').click();
+ await expect(page.locator('#notice')).toContainText('is in effect');
+ const assign=page.getByRole('table',{name:'Developer assignments',exact:true});
+ await assign.getByRole('combobox',{name:'Developer for EXP-0001'}).selectOption({label:'Asha Rao'});await assign.getByLabel('Team for EXP-0001').fill('Circuits team');
+ await assign.getByRole('button',{name:'Save'}).click();await expect(page.locator('#notice')).toContainText('EXP-0001 is assigned to Asha Rao');
+ await expect(assign.getByRole('combobox',{name:'Developer for EXP-0001'})).toHaveValue(/.+/);
+ await page.screenshot({path:'test-results/dev-assign.png',fullPage:true});
+ // A developer with work cannot lose access until it is reassigned.
+ await page.locator('#devDevelopersBtn').click();await page.getByRole('table',{name:'Lab Developers',exact:true}).locator('tr',{hasText:'Asha Rao'}).getByRole('button',{name:'Remove access'}).click();
+ await expect(page.locator('#removeDeveloperDialog')).toContainText('still assigned to 1 experiment');await expect(page.locator('#confirmRemoveDeveloperBtn')).toHaveCount(0);
+});

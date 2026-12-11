@@ -152,6 +152,7 @@ function LabPlan({proposalId,onBack,development,revision,onError,busy,run,onSave
         </div>
       </>}
     </section>
+    <LabDevelopers data={data} busy={busy} run={run} onSaved={onSaved}/>
     {data.history.length>0&&<section className="card"><h2>Approved plans</h2>
       <Table label="Approved plans" id="planHistoryTable" stickyHeader={false} columns={[{key:'approvedAt',label:'Approved',render:h=>h.approvedAt?new Date(h.approvedAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—'},{key:'scope',label:'Scope',render:h=>h.scope==='whole_lab'?'Whole lab':'Chosen experiments'},{key:'items',label:'Experiments'},{key:'submittedBy',label:'Submitted by'}]} rows={data.history}/>
     </section>}
@@ -276,5 +277,80 @@ export function AllowedLabs({development,revision,onError,busy,run,onSaved}){
       <p>The lab can no longer be planned unless it is selected. The record of this permission is kept.</p>
       <div className="actions"><button className="secondary compact" onClick={()=>setConfirm(null)}>Cancel</button><button className="compact danger" disabled={busy} onClick={()=>revoke(confirm)}>Withdraw</button></div>
     </Dialog>}
+  </section>;
+}
+
+// ---- Developers: who has Lab Developer access ---------------------------------------------
+
+export function Developers({development,revision,onError,busy,run,onSaved}){
+  const {data,loading}=useResource('getDevDevelopers',[],revision,onError);
+  const admin=development.role==='admin';
+  const [form,setForm]=useState({name:'',email:'',institute:''}),[confirm,setConfirm]=useState(null),[query,setQuery]=useViewState('devDevelopers:query','');
+  async function add(event){
+    event.preventDefault();
+    const result=await run('addDevDeveloper',[form]);
+    if(result){setForm({name:'',email:'',institute:form.institute});onSaved(`${form.name||form.email} now has Lab Developer access.`);}
+  }
+  async function remove(d){
+    setConfirm(null);
+    const result=await run('removeDevDeveloper',[{userId:d.id}]);
+    if(result)onSaved(`${d.name} no longer has Lab Developer access. What they developed stays in the history.`);
+  }
+  const rows=(data?.developers||[]).filter(d=>!query||[d.name,d.email,d.institute].some(v=>v.toLowerCase().includes(query.toLowerCase())));
+  const columns=[
+    {key:'name',label:'Name'},{key:'email',label:'Email'},
+    ...(admin?[{key:'institute',label:'Institute'}]:[]),
+    {key:'assigned',label:'Experiments now'},
+    {key:'actions',label:'Actions',sortable:false,render:d=><button className="view-action danger-link" disabled={busy} onClick={()=>setConfirm(d)}>Remove access</button>}
+  ];
+  return <section id="developersPage">
+    <DevelopmentNotice development={development}/>
+    <section className="card"><h2>Give Lab Developer access</h2>
+      <p className="muted small">A developer signs in with this email and sees only the experiments assigned to them. {admin?'':'They are added to your institute.'} Someone already in the portal keeps their other roles.</p>
+      <form className="admin-form developer-form" onSubmit={add}>
+        <label>Name<input id="developerName" maxLength={120} value={form.name} disabled={busy} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Needed for someone new"/></label>
+        <label>Email<input id="developerEmail" type="email" required maxLength={254} value={form.email} disabled={busy} onChange={e=>setForm({...form,email:e.target.value})}/></label>
+        {admin&&data&&<label>Institute<select id="developerInstitute" required value={form.institute} disabled={busy} onChange={e=>setForm({...form,institute:e.target.value})}><option value="">Choose an institute</option>{data.institutes.map(i=><option key={i.code} value={i.code}>{i.code}</option>)}</select></label>}
+        <div className="actions"><button id="addDeveloperBtn" type="submit" className="compact" disabled={busy||!form.email.trim()||(admin&&!form.institute)}>Give access</button></div>
+      </form>
+    </section>
+    <section className="card proposal-region"><div className="proposal-sticky-tools"><h2>Lab Developers</h2>
+      <div className="admin-toolbar"><label className="admin-search">Search<input type="search" value={query} disabled={busy} placeholder="Name, email or institute" onChange={e=>setQuery(e.target.value)}/></label></div></div>
+      {loading?<p role="status">Loading developers…</p>:data&&(data.developers.length?<Table label="Lab Developers" id="developersTable" columns={columns} rows={rows}/>:<p className="muted">No Lab Developers yet.</p>)}
+    </section>
+    {confirm&&<Dialog id="removeDeveloperDialog" title={`Remove ${confirm.name}'s Lab Developer access?`} onClose={()=>setConfirm(null)} showClose={false}>
+      <p>{confirm.assigned?`${confirm.name} is still assigned to ${confirm.assigned} experiment${confirm.assigned===1?'':'s'}. Assign ${confirm.assigned===1?'it':'them'} to someone else on the lab's page first.`:`${confirm.name} will no longer see any experiments. Their other roles in the portal, and the history of what they developed, stay.`}</p>
+      <div className="actions"><button className="secondary compact" onClick={()=>setConfirm(null)}>Cancel</button>{!confirm.assigned&&<button id="confirmRemoveDeveloperBtn" className="compact danger" disabled={busy} onClick={()=>remove(confirm)}>Remove access</button>}</div>
+    </Dialog>}
+  </section>;
+}
+
+// One experiment's developer and team, saved on its own.
+function AssignmentRow({experiment,developers,busy,run,onSaved}){
+  const [userId,setUserId]=useState(experiment.developerId),[team,setTeam]=useState(experiment.team);
+  useEffect(()=>{setUserId(experiment.developerId);setTeam(experiment.team);},[experiment.developerId,experiment.team]);
+  const changed=userId!==experiment.developerId||team!==experiment.team;
+  async function save(){
+    const result=await run('assignDevDeveloper',[{experimentId:experiment.id,userId:userId||null,team}]);
+    if(result)onSaved(userId?`${experiment.id} is assigned to ${developers.find(d=>d.id===userId)?.name||'the developer'}.`:`${experiment.id} has no developer now.`);
+  }
+  const options=experiment.developerId&&!developers.some(d=>d.id===experiment.developerId)?[{id:experiment.developerId,name:experiment.developer},...developers]:developers;
+  return <tr className={changed?'changed-row':''}>
+    <td>{experiment.id}<br/><span className="muted small">{experiment.title}</span></td>
+    <td>{experiment.statusLabel}</td>
+    <td><select aria-label={`Developer for ${experiment.id}`} value={userId} disabled={busy} onChange={e=>setUserId(e.target.value)}><option value="">— None —</option>{options.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></td>
+    <td><input aria-label={`Team for ${experiment.id}`} value={team} maxLength={120} disabled={busy||!userId} placeholder="Optional" onChange={e=>setTeam(e.target.value)}/></td>
+    <td><button className="compact" disabled={busy||!changed} onClick={save}>Save</button></td>
+  </tr>;
+}
+
+export function LabDevelopers({data,busy,run,onSaved}){
+  const working=data.experiments.filter(e=>e.status&&!e.withdrawn);
+  if(!working.length)return null;
+  return <section className="card" id="labDevelopers"><h2>Developers</h2>
+    {data.developers.length===0&&<p className="warning-text">No one at {data.lab.institute} has Lab Developer access yet. Add developers on the Developers page.</p>}
+    <div className="table-wrap"><table aria-label="Developer assignments" className="assign-developer-table"><thead><tr><th>Experiment</th><th>Status</th><th>Developer</th><th>Team</th><th></th></tr></thead>
+      <tbody>{working.map(e=><AssignmentRow key={e.id} experiment={e} developers={data.developers} busy={busy} run={run} onSaved={onSaved}/>)}</tbody></table></div>
+    <p className="muted small">Changing the developer keeps the earlier one in the experiment's history.</p>
   </section>;
 }

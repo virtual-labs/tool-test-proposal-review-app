@@ -4,9 +4,10 @@
 // shapes the data for the screens and turns database refusals into clear messages.
 import { PortalError } from './errors.js';
 
-export const DEVELOPMENT_READS = new Set(['getDevLabs', 'getDevLab', 'getDevApprovals']);
+export const DEVELOPMENT_READS = new Set(['getDevLabs', 'getDevLab', 'getDevApprovals', 'getDevDevelopers']);
 export const DEVELOPMENT_WRITES = new Set(['saveDevPlan', 'submitDevPlan', 'discardDevPlan',
-  'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride']);
+  'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride',
+  'addDevDeveloper', 'removeDevDeveloper', 'assignDevDeveloper']);
 // Plan approval, eligibility overrides and the approval switch are for Admins only.
 const ADMIN_ONLY = new Set(['getDevApprovals', 'reviewDevPlan', 'setDevApprovalRequired', 'grantDevOverride', 'revokeDevOverride']);
 
@@ -32,6 +33,19 @@ export async function developmentAccess(data, session) {
   } catch {
     return null;
   }
+}
+
+// Active Lab Developers, newest first, with how many experiments each develops now.
+async function developers(client, where = '', params = []) {
+  const { rows } = await client.query(`
+    select u.user_id, u.full_name, u.email, i.code as institute,
+           (select count(*)::int from development.developer_assignments a where a.developer_user_id = u.user_id and a.assigned_to is null) as assigned
+      from core.users u
+      join core.user_roles ur on ur.user_id = u.user_id and ur.role_code = 'lab_developer' and ur.module_code = 'development' and ur.revoked_at is null
+      left join core.institutes i on i.institute_id = u.institute_id
+     where u.status = 'active' ${where}
+     order by u.full_name`, params);
+  return rows.map(r => ({ id: r.user_id, name: r.full_name, email: r.email, institute: r.institute || '', assigned: r.assigned }));
 }
 
 async function getDevLabs(client) {
@@ -64,7 +78,8 @@ async function getDevLab(client, input) {
   const lab = (await getDevLabs(client)).labs.find(l => l.id === proposalId);
   if (!lab) throw invalid('That lab is not available to you.');
   const { rows: experiments } = await client.query(`
-    select experiment_id, title, display_order, withdrawn, planned_fy, planned_start_date, current_status, status_label, developer_name
+    select experiment_id, title, display_order, withdrawn, planned_fy, planned_start_date, current_status, status_label,
+           developer_user_id, developer_name, team_name
       from development.experiment_overview where proposal_id = $1 order by display_order`, [proposalId]);
   const plan = lab.plan ? await one(client, `select plan_id, scope, status, revision, review_remarks, submitted_at, updated_at,
       (select full_name from core.users where user_id = submitted_by) as submitted_by
@@ -81,7 +96,9 @@ async function getDevLab(client, input) {
   return {
     lab,
     experiments: experiments.map(e => ({ id: e.experiment_id, title: e.title, withdrawn: e.withdrawn, plannedFy: e.planned_fy || '',
-      plannedStart: day(e.planned_start_date), status: e.current_status || '', statusLabel: e.status_label || '', developer: e.developer_name || '' })),
+      plannedStart: day(e.planned_start_date), status: e.current_status || '', statusLabel: e.status_label || '', developer: e.developer_name || '',
+      developerId: e.developer_user_id || '', team: e.team_name || '' })),
+    developers: await developers(client, `and i.code = $1`, [lab.institute]),
     plan: plan ? { id: Number(plan.plan_id), scope: plan.scope, status: plan.status, revision: plan.revision, remarks: plan.review_remarks || '',
       submittedBy: plan.submitted_by || '', submittedAt: iso(plan.submitted_at),
       items: items.map(i => ({ experimentId: i.experiment_id, fy: i.planned_fy, startDate: day(i.planned_start_date), reason: i.change_reason || '' })) } : null,
@@ -205,7 +222,41 @@ async function revokeDevOverride(client, input) {
   return { success: true };
 }
 
-const HANDLERS = { getDevLabs, getDevLab, saveDevPlan, submitDevPlan, discardDevPlan,
+// ---- Developers ---------------------------------------------------------------------------
+
+async function getDevDevelopers(client, _input, who) {
+  const mine = who.role === 'pic';
+  const list = await developers(client, mine ? 'and u.institute_id = app.user_institute()' : '');
+  const institutes = mine ? [] : (await client.query('select code, full_name as name from core.institutes where is_active order by code')).rows;
+  return { developers: list, institutes };
+}
+
+async function addDevDeveloper(client, input, who) {
+  const email = String(input.email || '').trim().toLowerCase(), name = String(input.name || '').trim();
+  if (name.length > 120 || email.length > 254) throw invalid('Name or email is too long.');
+  let institute = null;
+  if (who.role === 'admin') {
+    const row = await one(client, 'select institute_id from core.institutes where code = $1', [String(input.institute || '')]);
+    if (!row) throw invalid('Choose the developer\'s institute.');
+    institute = row.institute_id;
+  }
+  const id = (await one(client, 'select development.add_developer($1, $2, $3) as id', [email, name, institute])).id;
+  return { success: true, id };
+}
+
+async function removeDevDeveloper(client, input) {
+  await client.query('select development.remove_developer($1)', [String(input.userId || '')]);
+  return { success: true };
+}
+
+async function assignDevDeveloper(client, input) {
+  const team = String(input.team || '').trim();
+  if (team.length > 120) throw invalid('Keep the team name under 120 characters.');
+  await client.query('select development.assign_developer($1, $2, $3)', [String(input.experimentId || ''), input.userId || null, team || null]);
+  return { success: true };
+}
+
+const HANDLERS = { getDevDevelopers, addDevDeveloper, removeDevDeveloper, assignDevDeveloper, getDevLabs, getDevLab, saveDevPlan, submitDevPlan, discardDevPlan,
   getDevApprovals, reviewDevPlan, setDevApprovalRequired, grantDevOverride, revokeDevOverride };
 
 export async function developmentAction(data, action, args, session) {
@@ -216,11 +267,12 @@ export async function developmentAction(data, action, args, session) {
       const who = await access(client);
       if (!who.open || !PLANNERS.includes(who.role)) throw new PortalError('Only an Admin or a PIC can plan development.', 403);
       if (ADMIN_ONLY.has(action) && who.role !== 'admin') throw new PortalError('Only an Admin can do this.', 403);
-      return HANDLERS[action](client, input);
+      return HANDLERS[action](client, input, who);
     }, { write: DEVELOPMENT_WRITES.has(action) });
   } catch (error) {
     if (error instanceof PortalError) throw error;
     if (error.code === '42501') throw new PortalError(error.message, 403);
+    if (error.code === '22P02') throw invalid('That person is not available. Refresh the page.');
     if (error.code === '40001') throw new PortalError(error.message, 409);
     if (['23514', '23505', '22007', '22008', 'P0001'].includes(error.code)) throw invalid(error.code === '23505' ? 'This lab already has a plan being prepared. Refresh and try again.' : error.message);
     throw error;

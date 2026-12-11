@@ -137,3 +137,52 @@ test('an Admin lets a lab that was not selected into development, with a reason,
   assert.equal(again.hasPlans, true);
   await rejects(call('revokeDevOverride', { overrideId: again.id }, ADMIN), 400, /already has a plan/);
 });
+
+test('PICs give Lab Developer access for their institute; Admins for any; access ends only when nothing is assigned', async () => {
+  const { call, database } = await setup();
+  await rejects(call('addDevDeveloper', { email: 'dev@example.com' }), 400, /name/);
+  const added = await call('addDevDeveloper', { email: ' Dev@Example.com ', name: 'New Dev' });
+  let list = (await call('getDevDevelopers')).developers;
+  assert.deepEqual(list.map(d => [d.name, d.email, d.institute, d.assigned]), [['New Dev', 'dev@example.com', 'IIT', 0]]);
+  assert.equal((await database.sql(`select is_primary from core.user_roles where user_id = $1`, [added.id]))[0].is_primary, true);
+  // Someone already in the portal keeps their roles and gains this one.
+  await call('addDevDeveloper', { email: 'assistant@example.com' });
+  assert.deepEqual((await database.sql(`select role_code, is_primary from core.user_roles ur join core.users u using (user_id)
+    where u.email = 'assistant@example.com' and revoked_at is null order by role_code`)).map(r => [r.role_code, r.is_primary]),
+    [['assistant_reviewer', true], ['lab_developer', false]]);
+  await rejects(call('addDevDeveloper', { email: 'other@example.com' }), 400, /another institute/);
+  await rejects(call('addDevDeveloper', { email: 'x@example.com', name: 'Assistant' }), 400, /already called Assistant/);
+  await rejects(call('addDevDeveloper', { email: 'disabled@example.com' }), 400, /was removed/);
+  await rejects(call('addDevDeveloper', { email: 'y@example.com', name: 'Y' }, ADMIN), 400, /institute/);
+  await call('addDevDeveloper', { email: 'y@example.com', name: 'Y Dev', institute: 'Other Institute' }, ADMIN);
+  assert.deepEqual((await call('getDevDevelopers', undefined, ADMIN)).developers.map(d => d.name), ['Assistant', 'New Dev', 'Y Dev']);
+  assert.deepEqual((await call('getDevDevelopers')).developers.map(d => d.name), ['Assistant', 'New Dev']);
+  const y = (await call('getDevDevelopers', undefined, ADMIN)).developers.find(d => d.name === 'Y Dev');
+  await rejects(call('removeDevDeveloper', { userId: y.id }), 403);
+  await call('removeDevDeveloper', { userId: y.id }, ADMIN);
+  assert.equal((await call('getDevDevelopers', undefined, ADMIN)).developers.length, 2);
+});
+
+test('developers are assigned to planned experiments of their own institute, keeping the history', async () => {
+  const { call } = await setup();
+  const dev = (await call('addDevDeveloper', { email: 'dev@example.com', name: 'New Dev' })).id;
+  const second = (await call('addDevDeveloper', { email: 'dev2@example.com', name: 'Second Dev' })).id;
+  const other = (await call('addDevDeveloper', { email: 'od@example.com', name: 'Other Dev', institute: 'Other Institute' }, ADMIN)).id;
+  let lab = await call('getDevLab', { proposalId: 'A_P1' });
+  assert.deepEqual(lab.developers.map(d => d.name), ['New Dev', 'Second Dev']);
+  const ohm = lab.experiments[0].id;
+  await rejects(call('assignDevDeveloper', { experimentId: ohm, userId: dev }), 400, /not entered development/);
+  await call('setDevApprovalRequired', { required: false }, ADMIN);
+  const plan = await call('saveDevPlan', { proposalId: 'A_P1', scope: 'partial', items: [{ experimentId: ohm, fy: '2026-27' }] });
+  await call('submitDevPlan', { planId: plan.planId, revision: plan.revision });
+  await rejects(call('assignDevDeveloper', { experimentId: ohm, userId: other }), 400, /own institute/);
+  await call('assignDevDeveloper', { experimentId: ohm, userId: dev, team: 'Team A' });
+  lab = await call('getDevLab', { proposalId: 'A_P1' });
+  assert.deepEqual([lab.experiments[0].developer, lab.experiments[0].team], ['New Dev', 'Team A']);
+  await rejects(call('removeDevDeveloper', { userId: dev }), 400, /still assigned to 1 experiment/);
+  await call('assignDevDeveloper', { experimentId: ohm, userId: second });
+  await call('removeDevDeveloper', { userId: dev });
+  // An Admin may assign someone from another institute.
+  await call('assignDevDeveloper', { experimentId: ohm, userId: other }, ADMIN);
+  assert.equal((await call('getDevLab', { proposalId: 'A_P1' })).experiments[0].developer, 'Other Dev');
+});
