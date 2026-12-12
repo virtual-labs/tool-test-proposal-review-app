@@ -35,7 +35,7 @@ test('the workbook builds without problems and reports what it changed', () => {
   assert.deepEqual(built.problems, []);
   assert.equal(built.data.reviews[1].review_id, ID2);
   assert.match(built.warnings[0].kind, /Review ID used twice/);
-  assert.deepEqual(built.data.userRoles.map(r => [r.role_code, r.module_code, r.is_primary]), [['ldc', 'review', true], ['pic', 'review', false], ['admin', null, true]]);
+  assert.deepEqual(built.data.userRoles.map(r => [r.role_code, r.module_code, r.is_primary]), [['ldc', 'review', true], ['pic', 'review', false], ['pic', 'development', false], ['admin', null, true]]);
   assert.equal(built.data.users[1].domain_name, null);
   assert.equal(built.data.assignments.length, 2);
 });

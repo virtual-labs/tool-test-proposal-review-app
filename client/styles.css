@@ -325,3 +325,57 @@ button.danger:hover:not(:disabled) { background:#FFDDE1; }
 .experiment-list li > button:last-child { min-width:104px; }
 .experiment-list .icon-button { display:inline-flex; align-items:center; justify-content:center; padding:0; }
 .assignments-table .status-pill { margin-top:4px; }
+
+/* ── Development Tracking: Lab Planning ───────────────────────────────────── */
+.plan-scope { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 24px; border:1px solid var(--vl-border); border-radius:8px; padding:8px 16px 12px; margin:12px 0; }
+.plan-scope legend { font-weight:600; padding:0 4px; }
+.plan-scope label:not(.checkbox-label) { display:flex; flex-direction:column; gap:4px; font-weight:600; }
+.lab-plan-table select, .lab-plan-table input[type="date"] { min-width:130px; }
+.lab-plan-table input:not([type]) { min-width:200px; }
+.lab-plan-table input[type="checkbox"] { width:20px; height:20px; }
+.plan-actions { justify-content:flex-end; margin-top:12px; }
+.plan-actions button { flex:none; min-width:0; }
+button.danger-text { color:var(--vl-destructive-on); }
+.dev-prerelease { background:var(--vl-card-peach); }
+#labPlanningCards { margin-bottom:16px; }
+.approval-switch { align-items:center; justify-content:space-between; }
+.approval-switch > span { max-width:70%; }
+.plan-review-table td { text-align:left; vertical-align:top; }
+#planReviewDialog { max-width:760px; }
+#planReviewDialog textarea { min-height:100px; }
+.allow-lab-form { max-width:720px; }
+.allow-lab-form textarea { min-height:80px; }
+.admin-form .actions button, dialog .actions button { flex:none; min-width:0; }
+.developer-form { max-width:720px; }
+.assign-developer-table td { vertical-align:middle; }
+.assign-developer-table select { min-width:200px; }
+.assign-developer-table input { min-width:160px; }
+.assign-developer-table button { margin:0; }
+.progress-table td { vertical-align:middle; }
+.progress-table input[type="checkbox"] { width:20px; height:20px; }
+.bulk-toolbar { align-items:flex-end; margin-top:12px; }
+.status-timeline { list-style:none; padding:0 0 0 16px; margin:12px 0; border-left:3px solid var(--vl-border); }
+.status-timeline li { position:relative; padding:0 0 14px 12px; }
+.status-timeline li::before { content:''; position:absolute; left:-24px; top:5px; width:12px; height:12px; border-radius:50%; background:var(--vl-primary, #E8930A); }
+.timeline-remarks { margin-top:4px; white-space:pre-wrap; }
+.plain-list { padding-left:20px; }
+#historyDialog h3 { margin:16px 0 4px; font-size:16px; }
+#statusDialog textarea, #bulkDialog textarea { min-height:90px; }
+.dev-filters label { min-width:150px; }
+.report-tabs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+.report-tabs button { margin:0; flex:none; min-width:0; }
+.report-tabs button { background:var(--vl-surface); color:var(--vl-text); border:1px solid var(--vl-border-input); }
+.report-tabs button.active-tab { background:var(--vl-navy, #1C2B40); color:#fff; border-color:var(--vl-navy, #1C2B40); }
+.planned-hosted .bar-cell { min-width:220px; text-align:left; }
+.progress-bar { display:inline-block; vertical-align:middle; width:160px; height:12px; border-radius:6px; background:var(--vl-border); overflow:hidden; margin-right:8px; }
+.progress-bar span { display:block; height:100%; background:var(--vl-success-text, #176335); }
+.dev-report-table td { white-space:nowrap; padding:10px 6px; }
+.dev-report-table th { padding:10px 6px; }
+.dev-report-table th .sort-column { white-space:normal; }
+.pilot-list { display:flex; flex-direction:column; gap:4px; margin:8px 0 8px 8px; }
+.release-checks { list-style:none; padding:0; }
+.release-checks li { padding:6px 0 6px 28px; position:relative; }
+.release-checks li::before { position:absolute; left:4px; font-weight:700; }
+.release-checks li.ok::before { content:'✓'; color:var(--vl-success-text); }
+.release-checks li.bad::before { content:'!'; color:var(--vl-error-text); }
+#releasePage .actions { justify-content:flex-end; } #releasePage .actions button { flex:none; min-width:0; }

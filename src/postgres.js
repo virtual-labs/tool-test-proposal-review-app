@@ -9,6 +9,8 @@ import { SheetSnapshot } from './sheets.js';
 
 export const ROLE_CODES = Object.freeze({ Admin: 'admin', PIC: 'pic', LDC: 'ldc', 'Assistant Reviewer': 'assistant_reviewer' });
 const ROLE_LABELS = Object.fromEntries(Object.entries(ROLE_CODES).map(([label, code]) => [code, label]));
+// Every role a request can act in, Proposal Review's and the other modules'.
+export const ACTING_ROLE_CODES = Object.freeze({ ...ROLE_CODES, 'Lab Developer': 'lab_developer', 'Lab Reviewer': 'lab_reviewer' });
 const DRAFT_LABELS = { draft: 'Draft', assistant_draft: 'Assistant Draft', submitted_to_ldc: 'Submitted to LDC', submitted: 'Submitted', closed: 'Closed' };
 const DECISION_LABELS = { selected: 'Yes', on_hold: 'On Hold', not_selected: 'No' };
 const ORDER_LABELS = { manual: 'Manual', auto: 'Auto' };
@@ -41,6 +43,7 @@ const QUERIES = {
                  (select ur.role_code from core.user_roles ur
                    where ur.user_id = u.user_id and ur.revoked_at is null and not ur.is_primary
                      and ur.role_code in ('admin', 'pic', 'ldc', 'assistant_reviewer')
+                     and (ur.module_code is null or ur.module_code = 'review')
                    order by ur.granted_at, ur.user_role_id limit 1) as secondary_role
             from core.users u
             left join core.institutes i on i.institute_id = u.institute_id
@@ -311,7 +314,7 @@ export class PostgresData {
       await client.query(write ? 'begin' : 'begin read only');
       let user = null;
       if (principal?.email) user = (await client.query('select user_id, email, roles from app.login_user($1)', [principal.email])).rows[0] || null;
-      const role = ROLE_CODES[principal?.activeRole] || '';
+      const role = ACTING_ROLE_CODES[principal?.activeRole] || '';
       await client.query(`select set_config('app.user_id', $1, true), set_config('app.active_role', $2, true),
         set_config('app.request_id', $3, true)`, [user?.user_id || '', user?.roles.includes(role) ? role : '', randomUUID()]);
       const result = await callback(client, user);
@@ -327,9 +330,26 @@ export class PostgresData {
 
   // Sign-in check, before any identity exists: an active user with a usable primary role.
   async registeredUser(email) {
-    const { rows } = await this.pool.query('select full_name, primary_role from app.login_user($1)', [email]);
-    const primaryRole = ROLE_LABELS[rows[0]?.primary_role];
-    return rows[0] && String(rows[0].full_name || '').trim() && primaryRole ? { primaryRole } : null;
+    const { rows } = await this.pool.query(`select full_name, primary_role,
+      development.is_open_to(user_id) as development
+      from app.login_user($1)`, [email]);
+    const row = rows[0];
+    // Someone who only develops labs signs in as Lab Developer once Development Tracking is released to their institute.
+    const primaryRole = ROLE_LABELS[row?.primary_role] || (row?.primary_role === 'lab_developer' && row.development ? 'Lab Developer' : '');
+    return row && String(row.full_name || '').trim() && primaryRole ? { primaryRole } : null;
+  }
+
+  // Every role the person can act in now, as the role picker names them.
+  async actingRoles(email) {
+    const { rows } = await this.pool.query(`select roles, primary_role,
+      development.is_open_to(user_id) as development
+      from app.login_user($1)`, [email]);
+    if (!rows[0]) return [];
+    const labels = Object.fromEntries(Object.entries(ACTING_ROLE_CODES).map(([label, code]) => [code, label]));
+    const order = Object.keys(ACTING_ROLE_CODES);
+    return [...new Set(rows[0].roles.map(code => labels[code]).filter(label => label && label !== 'Lab Reviewer'
+      && (label !== 'Lab Developer' || rows[0].development)))]
+      .sort((a, b) => (a === labels[rows[0].primary_role] ? -1 : b === labels[rows[0].primary_role] ? 1 : order.indexOf(a) - order.indexOf(b)));
   }
 
   // Builds the sheet-shaped copy inside one transaction, runs fn on it, and for a save writes

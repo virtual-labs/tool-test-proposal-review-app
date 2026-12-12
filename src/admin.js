@@ -55,7 +55,7 @@ async function getManagedUsers(client, _input, me) {
     const secondary = review.find(x => x !== primary);
     return { id: r.user_id, name: r.full_name, email: r.email, status: r.status === 'active' ? 'Active' : 'Inactive',
       institute: r.institute || '', domain: r.domain || '', primaryRole: LABELS[primary?.role] || '', secondaryRole: LABELS[secondary?.role] || '',
-      otherRoles: r.roles.filter(x => !review.includes(x)).map(x => x.role), assignments: r.assignments, version: iso(r.updated_at) };
+      otherRoles: r.roles.filter(x => !review.includes(x) && !(x.role === 'pic' && x.module === 'development')).map(x => LABELS[x.role] || x.role), assignments: r.assignments, version: iso(r.updated_at) };
   });
   return { users, me: me.user_id, ...(await lists(client)) };
 }
@@ -68,6 +68,8 @@ function desiredRoles(primaryRole, secondaryRole) {
     if (pair !== 'LDC+PIC') throw invalid('A second role is only possible for a PIC who is also an LDC.');
     roles.push({ code: ROLE_CODES[secondaryRole], module: 'review', primary: false });
   }
+  // A PIC works in both Proposal Review and Development Tracking.
+  if (roles.some(r => r.code === 'pic')) roles.push({ code: 'pic', module: 'development', primary: false });
   return roles;
 }
 
@@ -104,7 +106,7 @@ async function saveUser(client, input, me) {
   }
   // Proposal Review and Admin roles are replaced by the chosen ones; roles in other modules stay.
   const { rows: held } = await client.query(`select user_role_id, role_code, module_code, is_primary from core.user_roles
-    where user_id = $1 and revoked_at is null and (module_code is null or module_code = 'review')`, [user.user_id]);
+    where user_id = $1 and revoked_at is null and (module_code is null or module_code = 'review' or (role_code = 'pic' and module_code = 'development'))`, [user.user_id]);
   const same = (a, b) => a.code === b.role_code && (a.module ?? null) === (b.module_code ?? null);
   for (const row of held) if (!roles.some(r => same(r, row))) await client.query('update core.user_roles set revoked_at = now(), is_primary = false where user_role_id = $1', [row.user_role_id]);
   await client.query('update core.user_roles set is_primary = false where user_id = $1 and revoked_at is null and is_primary', [user.user_id]);

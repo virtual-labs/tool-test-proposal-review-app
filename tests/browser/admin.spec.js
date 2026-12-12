@@ -3,7 +3,7 @@ async function login(page,email='admin@example.com'){await page.goto('/');await 
 
 test('Admin adds, edits, removes and restores a user; the new user can sign in',async({page,request})=>{
  await request.post('/__test/reset');await login(page);
- await expect(page.locator('#appNav .nav-section').nth(1)).toHaveText('Admin');
+ await expect(page.locator('#appNav .nav-section')).toHaveText(['Proposal Review','Development Tracking','Admin']);
  await page.locator('#manageUsersBtn').click();
  const table=page.getByRole('table',{name:'Users',exact:true});await expect(table).toContainText('ldc@example.com');
  await expect(table).not.toContainText('disabled@example.com');await page.getByLabel('Show removed users').check();await expect(table).toContainText('disabled@example.com');

@@ -53,7 +53,12 @@ test('editing roles keeps the history, and an out-of-date form is refused', asyn
   assert.deepEqual(await database.sql(`select role_code, is_primary, revoked_at is not null as revoked from core.user_roles ur join core.users u using (user_id)
     where u.email = 'other@example.com' order by user_role_id`), [
     { role_code: 'ldc', is_primary: false, revoked: true },
-    { role_code: 'pic', is_primary: true, revoked: false }]);
+    { role_code: 'pic', is_primary: true, revoked: false },
+    { role_code: 'pic', is_primary: false, revoked: false }]);
+  // The second PIC row is for Development Tracking; it is not shown as a second role.
+  assert.deepEqual([(await find('other@example.com')).secondaryRole, (await find('other@example.com')).otherRoles], ['', []]);
+  assert.deepEqual((await database.sql(`select module_code from core.user_roles ur join core.users u using (user_id)
+    where u.email = 'other@example.com' and role_code = 'pic' and revoked_at is null order by module_code`)).map(r => r.module_code), ['development', 'review']);
   assert.deepEqual(await database.registeredUser('other@example.com'), { primaryRole: 'PIC' });
 });
 

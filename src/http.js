@@ -84,10 +84,14 @@ export function createHandler(dependencies) {
         const session=await auth.authenticate(token);
         await coordination.limit(`request:${session.email}`,180,60);
         if(action==='session'||action==='switchRole'){
-          const db=await data.snapshot(['Users'],session);
-          const user=createDomain(db,session).currentUser();
+          // A Lab Developer has no Proposal Review record; their roles come from the database.
+          const roles=async()=>data.actingRoles?await data.actingRoles(session.email):[];
+          if(session.activeRole==='Lab Developer'||(action==='switchRole'&&args[1]==='Lab Developer')){
+            if(!(await roles()).includes('Lab Developer'))throw new PortalError(action==='session'?'AUTH_REQUIRED: Account or role is no longer available.':'That role is not assigned to you.',action==='session'?401:403);
+          }
+          const user=session.activeRole==='Lab Developer'?{roles:await roles()}:createDomain(await data.snapshot(['Users'],session),session).currentUser();
           if(action==='switchRole'){
-            if(args.length!==2||!user.roles.includes(args[1]))throw new PortalError('That role is not assigned to you.',403);
+            if(args.length!==2||!(user.roles.includes(args[1])||(args[1]==='Lab Developer'&&(await roles()).includes(args[1]))))throw new PortalError('That role is not assigned to you.',403);
             const issued=await auth.issue(session.email,args[1],session.expiresAt);
             await auth.logout(token);sessionCookie(res,settings,issued.token,issued.session.expiresAt);
             result={success:true};
