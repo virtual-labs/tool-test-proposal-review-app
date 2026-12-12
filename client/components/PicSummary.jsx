@@ -6,7 +6,7 @@ import {useResource} from '../hooks.js';
 export function PicSummaryDashboard({revision,onError,busy}){
  const [filters,setFilters]=useViewState('pic-summary:filters',{});
  const {data,loading}=useResource('getAdminData',[filters],revision,onError);
- return <section id="picSummaryPage"><div className="dashboard-intro"><h2>Summary Dashboard</h2><p className="muted">Proposal and experiment totals for your institute, grouped by selection status and domain.</p></div><Filters fields={['domain','set']} values={filters} onChange={setFilters} options={data?.filterOptions||{}} busy={busy} help="Use Domain and Set to filter both summary tables."/>{loading?<p role="status">Loading summary…</p>:data&&<PicSummary summary={data.picSummary}/>}</section>;
+ return <section id="picSummaryPage"><div className="dashboard-intro"><h2>Summary Dashboard</h2><p className="muted">Proposal and experiment totals for your institute, grouped by selection status and domain.</p></div><Filters fields={['domain','set']} values={filters} onChange={setFilters} options={data?.filterOptions||{}} busy={busy}/>{loading?<p role="status">Loading summary…</p>:data&&<PicSummary summary={data.picSummary}/>}</section>;
 }
 
 export function PicSummary({summary}){
