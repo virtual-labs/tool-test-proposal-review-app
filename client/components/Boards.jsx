@@ -1,4 +1,5 @@
 import {useViewState} from '../view-state.js';
+import {SidebarHidden} from './SidebarFilters.jsx';
 import {matchesSet,filterBoard} from '../../shared/proposal-set.js';
 import React,{useState} from 'react';
 import {Table,Cards,Filters,SetFilter,SelectionStatusFilter,Link,DisplayDate} from './Common.jsx';
@@ -100,7 +101,7 @@ export function SharedReviewPanel({rows=[],ownCount,children,ownSharedRows,onSha
  const [category,setCategory]=useViewState('shared:category','own'),[set,setSet]=useViewState('shared:set','');
  const visible=rows.filter(r=>matchesSet(r,set));
  const ownShared=ownSharedRows?.filter(r=>matchesSet(r,set));
- return <><Cards selected={category} onSelect={setCategory} items={[{key:'own',label:'Reviewed Proposals',count:ownCount,total:ownCount,hint:'Count / Total Proposals',color:'mint'},...(ownSharedRows?[{key:'sharedByMe',label:'Shared By Me',count:ownShared.length,total:ownSharedRows.length,hint:'Your reviews shared with other LDCs',color:'peach'}]:[]),{key:'shared',label:ownSharedRows?'Shared with Me':'Shared Reviews',count:visible.length,total:rows.length,hint:'Reviews shared by other LDCs in the same domain',color:'peach'}]}/><div hidden={category!=='own'}>{children}</div>{category==='sharedByMe'&&ownSharedRows&&<section className="card"><ProposalTable title="Shared By Me" rows={ownShared} onShare={onShare} showSelected toolbarFilter={<SetFilter value={set} onChange={setSet} busy={props.busy}/>} {...props}/></section>}{category==='shared'&&<section className="card"><ProposalTable title={ownSharedRows?'Shared with Me':'Shared Reviews'} rows={visible} scope="domain" sharedView toolbarFilter={<SetFilter value={set} onChange={setSet} busy={props.busy}/>} {...props}/></section>}</>;
+ return <><Cards selected={category} onSelect={setCategory} items={[{key:'own',label:'Reviewed Proposals',count:ownCount,total:ownCount,hint:'Count / Total Proposals',color:'mint'},...(ownSharedRows?[{key:'sharedByMe',label:'Shared By Me',count:ownShared.length,total:ownSharedRows.length,hint:'Your reviews shared with other LDCs',color:'peach'}]:[]),{key:'shared',label:ownSharedRows?'Shared with Me':'Shared Reviews',count:visible.length,total:rows.length,hint:'Reviews shared by other LDCs in the same domain',color:'peach'}]}/><div hidden={category!=='own'}><SidebarHidden.Provider value={category!=='own'}>{children}</SidebarHidden.Provider></div>{category==='sharedByMe'&&ownSharedRows&&<section className="card"><ProposalTable title="Shared By Me" rows={ownShared} onShare={onShare} showSelected toolbarFilter={<SetFilter value={set} onChange={setSet} busy={props.busy}/>} {...props}/></section>}{category==='shared'&&<section className="card"><ProposalTable title={ownSharedRows?'Shared with Me':'Shared Reviews'} rows={visible} scope="domain" sharedView toolbarFilter={<SetFilter value={set} onChange={setSet} busy={props.busy}/>} {...props}/></section>}</>;
 }
 
 function ReviewerProgress({rows,extended=false}){

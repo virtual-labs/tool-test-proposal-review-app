@@ -14,9 +14,8 @@ test('all roles can view both summary tables and filter by set on desktop and mo
   }
   const domain=page.getByRole('table',{name:'Domain-wise Summary'}),institutes=page.getByRole('table',{name:'Institute-wise Summary'});
   await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveCount(2);
-  for(const heading of await page.locator('.summary-table-heading').all()){
-    const title=await heading.locator('h2').boundingBox(),filter=await heading.getByRole('combobox').boundingBox();expect(filter.x).toBeGreaterThan(title.x+title.width);expect(Math.abs(filter.y-title.y)).toBeLessThan(12);
-  }
+  // Each table's Set filter is in the sidebar's Filters panel, which stays in view while the page scrolls.
+  await expect(page.locator('#sidebarFilters').getByRole('combobox',{name:'Set',exact:true})).toHaveCount(2);
 
   for(const width of [2124,1280,390]){
    await page.setViewportSize({width,height:900});
@@ -63,8 +62,7 @@ test('Admin has separate domain and institute summaries with proposal and experi
   await expect(proposals.locator('tbody tr')).toHaveCount(groups);
   await expect(proposals.locator('tfoot td')).toHaveText(['2','0','0','0','2']);
   await expect(experiments.locator('tfoot td')).toHaveText(['4 (incomplete: 1 proposal(s) missing a valid count)','0','0','0','4 (incomplete: 1 proposal(s) missing a valid count)']);
-  const proposalRegion=proposals.locator('xpath=ancestor::section[1]'),experimentRegion=experiments.locator('xpath=ancestor::section[1]');
-  const filter=proposalRegion.getByRole('combobox',{name:'Set',exact:true}),experimentFilter=experimentRegion.getByRole('combobox',{name:'Set',exact:true});await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveCount(2);await filter.selectOption('A');
+  const filter=page.locator('#sidebarFilters .sidebar-filter-group',{hasText:'Proposals table'}).getByRole('combobox',{name:'Set',exact:true}),experimentFilter=page.locator('#sidebarFilters .sidebar-filter-group',{hasText:'Experiments table'}).getByRole('combobox',{name:'Set',exact:true});await expect(page.getByRole('combobox',{name:'Set',exact:true})).toHaveCount(2);await filter.selectOption('A');
   await expect(proposals.locator('tfoot td')).toHaveText(['1','0','0','0','1']);await expect(experimentFilter).toHaveValue('');await expect(experiments).toContainText('incomplete: 1');
   await experimentFilter.selectOption('B');await expect(experiments.locator('tfoot td').first()).toContainText('0');await expect(filter).toHaveValue('A');await expect(proposals.locator('tfoot td').first()).toHaveText('1');
   await filter.selectOption('B');await expect(proposals.locator('tfoot td')).toHaveText(['1','0','0','0','1']);await expect(experiments).toContainText('incomplete: 1');

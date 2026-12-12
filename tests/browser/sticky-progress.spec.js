@@ -11,7 +11,7 @@ test('proposal controls and column headers follow page scrolling and release at 
   await expect.poll(async()=>Math.abs((await head.boundingBox()).y-((await tools.boundingBox()).y+(await tools.boundingBox()).height))).toBeLessThan(2);
   const wrap=region.locator('.table-wrap');await wrap.evaluate(e=>{e.scrollLeft=150;});
   const h=await head.locator('[data-column="Proposal ID"]').boundingBox(),cell=await table.locator('tbody tr').first().locator('[data-column="Proposal ID"]').boundingBox();expect(Math.abs(h.x-cell.x)).toBeLessThan(2);
-  await expect(tools.getByRole('heading',{name:'Pending Proposals'})).toBeVisible();await expect(tools.getByRole('combobox',{name:'Set'})).toBeVisible();
+  await expect(tools.getByRole('heading',{name:'Pending Proposals'})).toBeVisible();await expect(page.locator('#sidebarFilters').getByRole('combobox',{name:'Set'})).toBeVisible();
   await page.screenshot({path:`test-results/sticky-proposals-${width}.png`});
  }
  await page.getByRole('heading',{name:'Domain Progress',exact:true}).scrollIntoViewIfNeeded();
@@ -75,7 +75,7 @@ test('all roles get sticky summary headings and every visible table opts in',asy
     await table.evaluate(e=>window.scrollTo(0,window.scrollY+e.getBoundingClientRect().top+500));
     await expect.poll(async()=>Math.round((await toolbar.boundingBox()).y)).toBe(0);
     await expect.poll(async()=>Math.abs((await table.locator('thead').boundingBox()).y-(await toolbar.boundingBox()).height)).toBeLessThan(2);
-    await expect(toolbar.getByRole('combobox',{name:'Set'})).toBeVisible();
+    await expect(page.locator('#sidebarFilters').getByRole('combobox',{name:'Set'}).first()).toBeVisible();
     await table.locator('..').evaluate(e=>e.scrollLeft=150);
     const h=await table.locator('thead th').nth(2).boundingBox(),c=await table.locator('tbody tr').first().locator('td').nth(2).boundingBox();expect(Math.abs(h.x-c.x)).toBeLessThan(2);
    }

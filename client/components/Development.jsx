@@ -7,6 +7,7 @@ import {useViewState} from '../view-state.js';
 import {Cards,Table} from './Common.jsx';
 import {Dialog} from './Dialog.jsx';
 import {workbook,download} from '../xlsx.js';
+import {InSidebar} from './SidebarFilters.jsx';
 
 export const LAB_STATUS={not_planned:'Not planned',planned:'Planned',under_development:'Under Development',partially_hosted:'Partially Hosted',hosted:'Hosted',deferred:'Deferred',shelved:'Shelved'};
 const LAB_STATUS_COLOR={not_planned:'',planned:'peach',under_development:'peach',partially_hosted:'mint',hosted:'mint',deferred:'pink',shelved:'pink'};
@@ -56,11 +57,11 @@ function LabList({development,revision,onError,busy,onOpen}){
     {data&&<div id="labPlanningCards"><Cards items={cards} selected={state} onSelect={key=>setState(state===key?'':key)}/></div>}
     <section className="card proposal-region">
       <div className="proposal-sticky-tools"><h2>Lab Planning</h2>
-        <div className="admin-toolbar">
+        <InSidebar>
           <label className="admin-search">Search<input type="search" value={query} disabled={busy} placeholder="Proposal ID, lab or domain" onChange={e=>setQuery(e.target.value)}/></label>
           {development.role==='admin'&&<label>Institute<select aria-label="Institute" value={institute} disabled={busy} onChange={e=>setInstitute(e.target.value)}><option value="">All institutes</option>{institutes.map(i=><option key={i}>{i}</option>)}</select></label>}
           <label className="checkbox-label"><input type="checkbox" checked={all} disabled={busy} onChange={e=>setAll(e.target.checked)}/>Show labs that were not selected</label>
-        </div>
+        </InSidebar>
         <p className="muted small">Plan each selected lab: the whole lab or chosen experiments, with a financial year for each. {development.role==='admin'?'An Admin can allow a lab that was not selected.':'A lab that was not selected needs an Admin to allow it first.'}</p>
       </div>
       {loading?<p role="status">Loading labs…</p>:data&&<Table label="Labs" id="labPlanningTable" columns={columns} rows={shown}/>}
@@ -319,7 +320,7 @@ export function Developers({development,revision,onError,busy,run,onSaved}){
       </form>
     </section>
     <section className="card proposal-region"><div className="proposal-sticky-tools"><h2>Lab Developers</h2>
-      <div className="admin-toolbar"><label className="admin-search">Search<input type="search" value={query} disabled={busy} placeholder="Name, email or institute" onChange={e=>setQuery(e.target.value)}/></label></div></div>
+      <InSidebar><label className="admin-search">Search<input type="search" value={query} disabled={busy} placeholder="Name, email or institute" onChange={e=>setQuery(e.target.value)}/></label></InSidebar></div>
       {loading?<p role="status">Loading developers…</p>:data&&(data.developers.length?<Table label="Lab Developers" id="developersTable" columns={columns} rows={rows}/>:<p className="muted">No Lab Developers yet.</p>)}
     </section>
     {confirm&&<Dialog id="removeDeveloperDialog" title={`Remove ${confirm.name}'s Lab Developer access?`} onClose={()=>setConfirm(null)} showClose={false}>
@@ -542,14 +543,16 @@ export function DevDashboard({development,revision,onError,busy}){
   return <section id="devDashboardPage">
     <DevelopmentNotice development={development}/>
     <section className="card"><h2>Development Dashboard</h2>
-      <div className="admin-toolbar dev-filters">
+      <InSidebar className="dev-filters">
         <label>Financial Year<select aria-label="Financial Year" value={filters.fy} onChange={e=>set('fy',e.target.value)}><option value="">All years</option>{data.years.map(y=><option key={y}>{y}</option>)}</select></label>
         {admin&&<label>Institute<select aria-label="Institute" value={filters.institute} onChange={e=>set('institute',e.target.value)}><option value="">All institutes</option>{options('institute').map(v=><option key={v}>{v}</option>)}</select></label>}
         <label>Domain<select aria-label="Domain" value={filters.domain} onChange={e=>set('domain',e.target.value)}><option value="">All domains</option>{options('domain').map(v=><option key={v}>{v}</option>)}</select></label>
         <label>Set<select aria-label="Set" value={filters.set} onChange={e=>set('set',e.target.value)}><option value="">All sets</option>{options('set').map(v=><option key={v}>{v}</option>)}</select></label>
         <label>Status<select aria-label="Status" value={filters.status} onChange={e=>set('status',e.target.value)}><option value="">All statuses</option>{data.statuses.map(s=><option key={s.code} value={s.code}>{s.label}</option>)}</select></label>
         <label className="admin-search">Lab or experiment<input type="search" value={filters.query} placeholder="Proposal ID, lab or EXP ID" onChange={e=>set('query',e.target.value)}/></label>
-        <div className="toolbar-buttons"><button className="secondary compact" disabled={busy} onClick={()=>setFilters({fy:'',institute:'',domain:'',set:'',status:'',query:''})}>Clear filters</button>
+        <button className="secondary compact" disabled={busy} onClick={()=>setFilters({fy:'',institute:'',domain:'',set:'',status:'',query:''})}>Clear filters</button>
+      </InSidebar>
+      <div className="admin-toolbar"><div className="toolbar-buttons">
           <button id="exportDevBtn" className="compact" disabled={busy||!shown.length} onClick={exportExcel}>Export to Excel</button></div>
       </div>
       <p className="muted small" id="devSummary">{base.length} experiment{base.length===1?'':'s'} in {new Set(base.map(e=>e.proposalId)).size} lab{new Set(base.map(e=>e.proposalId)).size===1?'':'s'} · {totals.hosted} hosted ({totals.hostedPct}% of those not deferred or shelved) · {labs.filter(l=>l.inDevelopment===0).length} eligible lab{labs.filter(l=>l.inDevelopment===0).length===1?'':'s'} not planned yet</p>

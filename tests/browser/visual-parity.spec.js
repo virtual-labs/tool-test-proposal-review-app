@@ -18,7 +18,7 @@ test('VLabs theme (Palette A) and the top bar, sidebar and footer on every role 
    if(width===390)expect((await page.locator('#appHeader .brand-copy').boundingBox()).width).toBeGreaterThan(200);
    await expect(page.locator('#appNav button[aria-current="page"]')).toHaveCSS('background-color','rgb(255, 246, 232)');
    await expect(page.locator('#appNav .nav-section').first()).toHaveText('Proposal Review');
-   for(const nav of await page.locator('#appNav button:not(#refreshBtn)').all()){
+   for(const nav of await page.locator('#appNav .nav-group button').all()){
     await nav.click();await expect(page.getByRole('status').filter({hasText:/Loading/})).toHaveCount(0);
     const id=await nav.getAttribute('id');await page.screenshot({path:`test-results/ui-${role}-${id}-${width}.png`,fullPage:true});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

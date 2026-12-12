@@ -7,6 +7,7 @@ import {useResource} from '../hooks.js';
 import {useViewState} from '../view-state.js';
 import {Table} from './Common.jsx';
 import {Dialog} from './Dialog.jsx';
+import {InSidebar} from './SidebarFilters.jsx';
 
 const ROLES=['Admin','PIC','LDC','Assistant Reviewer'];
 const byText=(a,b)=>String(a).localeCompare(String(b),undefined,{sensitivity:'base'});
@@ -45,10 +46,12 @@ export function ManageUsers({revision,onError,busy,run,onSaved}){
   return <section id="manageUsersPage">
     <section className="card proposal-region">
       <div className="proposal-sticky-tools"><h2>Manage Users</h2>
-        <div className="admin-toolbar">
+        <InSidebar>
           <Search label="Search" value={query} onChange={setQuery} busy={busy}/>
           <label>Role<select aria-label="Role" value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="">All roles</option>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label>
           <label className="checkbox-label"><input type="checkbox" checked={showRemoved} disabled={busy} onChange={e=>setShowRemoved(e.target.checked)}/>Show removed users</label>
+        </InSidebar>
+        <div className="admin-toolbar">
           <div className="toolbar-buttons"><button id="addUserBtn" className="compact" disabled={busy||!data} onClick={()=>setEditing({})}>Add user</button></div>
         </div>
         <p className="muted small">Removing a user stops their sign-in but keeps their reviews and history. You can restore them later.</p>
@@ -125,10 +128,12 @@ export function Assignments({revision,onError,busy,run,onSaved,onDirty}){
   ];
   return <section id="assignmentsPage"><section className="card proposal-region">
     <div className="proposal-sticky-tools"><h2>Assignments</h2>
-      <div className="admin-toolbar">
+      <InSidebar>
         <Search label="Search" value={query} onChange={setQuery} busy={busy}/>
         <label>Domain<select aria-label="Domain" value={domain} disabled={busy} onChange={e=>setDomain(e.target.value)}><option value="">All domains</option>{domains.map(d=><option key={d}>{d}</option>)}</select></label>
         <label className="checkbox-label"><input type="checkbox" checked={unassigned} disabled={busy} onChange={e=>setUnassigned(e.target.checked)}/>Only proposals without an LDC</label>
+      </InSidebar>
+      <div className="admin-toolbar">
         <div className="toolbar-buttons"><button className="secondary compact" disabled={busy||!changed} onClick={()=>setEdits({})}>Undo changes</button>
         <button id="saveAssignmentsBtn" className="compact" disabled={busy||!changed} onClick={save}>Save {changed||''} change{changed===1?'':'s'}</button></div>
       </div>
@@ -161,7 +166,7 @@ export function Experiments({revision,onError,busy,run,onSaved,onDirty}){
       {key:'declared',label:'Declared',render:p=>p.declared??'—'},{key:'active',label:'Experiments',render:p=>p.total?`${p.active}${p.total>p.active?` (+${p.total-p.active} withdrawn)`:''}`:'None yet'},
       {key:'open',label:'Actions',sortable:false,render:p=><button className="view-action" disabled={busy} onClick={()=>choose(p.id)}>Edit experiments</button>}];
     return <section id="experimentsPage"><section className="card proposal-region">
-      <div className="proposal-sticky-tools"><h2>Experiments</h2><div className="admin-toolbar"><Search label="Search" value={query} onChange={setQuery} busy={busy}/></div>
+      <div className="proposal-sticky-tools"><h2>Experiments</h2><InSidebar><Search label="Search" value={query} onChange={setQuery} busy={busy}/></InSidebar>
         <p className="muted small">Choose a proposal to list, rename, reorder or withdraw its experiments.</p></div>
       {list.loading?<p role="status">Loading proposals…</p>:<Table label="Proposals" id="experimentProposalsTable" columns={columns} rows={rows}/>}
     </section></section>;

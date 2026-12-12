@@ -379,3 +379,49 @@ button.danger-text { color:var(--vl-destructive-on); }
 .release-checks li.ok::before { content:'✓'; color:var(--vl-success-text); }
 .release-checks li.bad::before { content:'!'; color:var(--vl-error-text); }
 #releasePage .actions { justify-content:flex-end; } #releasePage .actions button { flex:none; min-width:0; }
+
+/* ── Sidebar: fixed while the page scrolls, a tree of modules, and the page's filters ── */
+#appSidebar { position:sticky; top:0; align-self:flex-start; height:calc(100vh - var(--sidebar-gap, 0px)); overflow:hidden; display:flex; flex-direction:column; }
+/* The page list scrolls on its own; the Filters panel stays pinned below it. */
+#appNav { display:flex; flex-direction:column; flex:1 1 auto; min-height:120px; overflow-y:auto; overscroll-behavior:contain; margin:0 -4px; padding:0 4px; }
+#appNav .nav-module { margin-bottom:12px; }
+#appNav button.nav-section { display:flex; align-items:center; gap:6px; width:100%; margin:0 0 4px; padding:6px 8px; background:transparent; border:0; border-radius:6px;
+  font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--vl-navy); text-align:left; cursor:pointer; min-height:36px; }
+#appNav button.nav-section:hover { background:var(--vl-tertiary); }
+#appNav button.nav-section::before { content:'▸' / ''; display:inline-block; transition:transform .15s ease; font-size:11px; color:var(--vl-text-muted); }
+#appNav button.nav-section[aria-expanded="true"]::before { transform:rotate(90deg); }
+#appNav .nav-branch { margin:0 0 6px 14px; padding-left:8px; border-left:1px solid var(--vl-border); }
+#appNav .nav-group-label { margin:4px 0 2px 4px; font-size:12px; font-weight:600; color:var(--vl-text-muted); }
+#appNav .nav-branch .nav-group { margin-bottom:4px; }
+#appNav .nav-branch .nav-group button { padding:7px 10px; font-size:14px; }
+
+#sidebarFilters { flex:0 1 auto; max-height:55vh; overflow-y:auto; overscroll-behavior:contain; margin:8px -4px 0; padding:12px 8px 4px; border-top:1px solid var(--vl-border); box-shadow:0 -6px 8px -8px rgba(28,43,64,.25); }
+#sidebarFilters:not(:has(.sidebar-filter-group)) { display:none; }
+#sidebarFilters .nav-filters-title { margin:0 4px 8px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--vl-navy); }
+.sidebar-filter-body { display:flex; flex-direction:column; gap:12px; }
+.sidebar-filter-body .sidebar-filter-group { display:flex; flex-direction:column; gap:10px; padding:0 4px; }
+.sidebar-filter-body .sidebar-filter-title { margin:0; font-size:13px; font-weight:700; color:var(--vl-text); }
+.sidebar-filter-body label { display:flex; flex-direction:column; gap:4px; margin:0; font-size:13px; font-weight:600; min-width:0; width:100%; }
+.sidebar-filter-body .admin-filters { display:flex; flex-direction:column; gap:10px; margin:0; }
+.sidebar-filter-body select, .sidebar-filter-body input[type="search"], .sidebar-filter-body input:not([type]) { width:100%; min-width:0; margin:0; font-size:14px; }
+.sidebar-filter-body .checkbox-label { flex-direction:row; align-items:center; gap:8px; font-weight:400; min-height:36px; }
+.sidebar-filter-body button { width:100%; margin:0; justify-content:center; }
+.sidebar-filter-body p { margin:0; }
+.sidebar-filter-body .compact-set-filter { display:flex; flex-direction:column; align-items:stretch; gap:4px; }
+.sidebar-filter-body .selection-status-trigger { min-width:0; max-width:none; width:100%; }
+.sidebar-filter-body .selection-status-options { position:static; min-width:0; margin-top:4px; box-shadow:none; }
+
+@media(max-width:900px){
+  #appSidebar { position:static; height:auto; overflow:visible; align-self:stretch; min-width:0; }
+  #appNav { min-width:0; min-height:0; overflow-y:visible; margin:0; padding:0; }
+  #sidebarFilters { max-height:none; overflow:visible; box-shadow:none; margin:8px 0 0; padding:12px 4px 0; }
+  #appNav { flex-direction:row; flex-wrap:nowrap; overflow-x:auto; align-items:center; gap:6px; }
+  #appNav .nav-module { display:contents; }
+  #appNav button.nav-section, #appNav .nav-group-label { display:none; }
+  #appNav .nav-branch { display:contents; }
+  #appNav .nav-branch .nav-group { flex-direction:row; margin:0; }
+  .sidebar-filter-body { flex-direction:row; flex-wrap:wrap; }
+  .sidebar-filter-body .sidebar-filter-group { flex:1 1 220px; }
+}
+
+.sidebar-filter-body button.selection-status-trigger { background:var(--vl-surface); color:var(--vl-text); border:1px solid var(--vl-border-input); justify-content:space-between; }
