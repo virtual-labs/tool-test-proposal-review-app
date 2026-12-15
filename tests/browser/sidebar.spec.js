@@ -22,7 +22,7 @@ test('page filters are in the sidebar, and the sidebar stays in place while the 
  await request.post('/__test/reset?development=true');await login(page,'admin@example.com');await page.setViewportSize({width:1280,height:480});
  await page.locator('#manageUsersBtn').click();
  const filters=page.locator('#sidebarFilters');await expect(filters).toBeVisible();
- await expect(filters.getByLabel('Search')).toBeVisible();await expect(filters.getByRole('combobox',{name:'Role'})).toBeVisible();await expect(filters.getByLabel('Show removed users')).toBeVisible();
+ await expect(filters.getByRole('searchbox')).toHaveCount(0);await expect(filters.getByRole('combobox',{name:'Role'})).toBeVisible();await expect(filters.getByLabel('Show removed users')).toBeVisible();
  await filters.getByRole('combobox',{name:'Role'}).selectOption('Admin');await expect(page.getByRole('table',{name:'Users',exact:true}).locator('tbody tr')).toHaveCount(1);
  // A page without filters shows no Filters panel.
  await page.locator('#devReleaseBtn').click();await expect(filters).toBeHidden();
@@ -33,4 +33,29 @@ test('page filters are in the sidebar, and the sidebar stays in place while the 
  const after=await page.locator('#appSidebar').boundingBox();expect(after.y).toBeLessThanOrEqual(0.5);expect(after.y).toBeGreaterThanOrEqual(-0.5);expect(before.y).toBeGreaterThan(after.y);
  await expect(page.locator('#adminBtn')).toBeInViewport();await expect(filters.getByRole('combobox',{name:'Domain'})).toBeInViewport();
  await page.screenshot({path:'test-results/sidebar-scrolled.png'});
+});
+
+test('the banner search narrows the open page and clears on another page; the Filters panel collapses',async({page,request})=>{
+ await request.post('/__test/reset?development=true');await login(page,'admin@example.com');await page.setViewportSize({width:1440,height:900});
+ const search=page.getByRole('searchbox',{name:'Search this page'});await expect(search).toBeVisible();
+ await page.locator('#manageUsersBtn').click();const users=page.getByRole('table',{name:'Users',exact:true});await expect(users.locator('tbody tr')).toHaveCount(4);
+ await search.fill('other');await expect(users.locator('tbody tr')).toHaveCount(1);await expect(users).toContainText('other@example.com');
+ await search.fill('reviewer iit');await expect(users.locator('tbody tr')).toHaveCount(1);await expect(users).toContainText('Reviewer');
+ await page.screenshot({path:'test-results/search-banner.png'});
+ await search.press('Escape');await expect(search).toHaveValue('');await expect(users.locator('tbody tr')).toHaveCount(4);
+ await search.fill('A_P2');await page.locator('#assignmentsBtn').click();await expect(search).toHaveValue('');
+ await search.fill('A_P2');await expect(page.getByRole('table',{name:'Assignments',exact:true}).locator('tbody tr')).toHaveCount(1);
+ // The Development Dashboard counts what the search leaves.
+ await page.locator('#devPlanningBtn').click();await search.fill('nothing like this');await expect(page.locator('#labPlanningPage')).toContainText('No records');
+ const toggle=page.getByRole('button',{name:'Filters',exact:true});await page.locator('#manageUsersBtn').click();await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(page.locator('#sidebarFilters').getByRole('combobox',{name:'Role'})).toBeHidden();
+ await page.reload();await expect(page.getByRole('button',{name:'Filters',exact:true})).toHaveAttribute('aria-expanded','false');
+ await page.getByRole('button',{name:'Filters',exact:true}).click();await expect(page.locator('#sidebarFilters').getByRole('combobox',{name:'Role'})).toBeVisible();
+});
+
+test('the search box has a clear button',async({page,request})=>{
+ await request.post('/__test/reset');await login(page,'admin@example.com');
+ const search=page.getByRole('searchbox',{name:'Search this page'});await expect(page.getByRole('button',{name:'Clear search'})).toHaveCount(0);
+ await search.fill('A_P1');await page.getByRole('button',{name:'Clear search'}).click();await expect(search).toHaveValue('');
+ await search.fill('A_P1');await page.screenshot({path:'test-results/search-clear.png',clip:{x:0,y:0,width:1280,height:80}});
 });

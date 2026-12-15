@@ -8,20 +8,18 @@ import {useViewState} from '../view-state.js';
 import {Table} from './Common.jsx';
 import {Dialog} from './Dialog.jsx';
 import {InSidebar} from './SidebarFilters.jsx';
+import {usePageSearch,matchesSearch} from './PageSearch.jsx';
 
 const ROLES=['Admin','PIC','LDC','Assistant Reviewer'];
 const byText=(a,b)=>String(a).localeCompare(String(b),undefined,{sensitivity:'base'});
-const matches=(row,query,keys)=>!query||keys.some(key=>String(row[key]||'').toLowerCase().includes(query.toLowerCase()));
+const matches=(row,query,keys)=>matchesSearch(Object.fromEntries(keys.map(key=>[key,row[key]])),query);
 
-function Search({value,onChange,label,busy}){
-  return <label className="admin-search">{label}<input type="search" value={value} disabled={busy} placeholder="Type to filter" onChange={e=>onChange(e.target.value)}/></label>;
-}
 
 // ---- Manage Users ------------------------------------------------------------------------
 
 export function ManageUsers({revision,onError,busy,run,onSaved}){
   const {data,loading}=useResource('getManagedUsers',[],revision,onError);
-  const [query,setQuery]=useViewState('manageUsers:query',''),[role,setRole]=useViewState('manageUsers:role',''),[showRemoved,setShowRemoved]=useViewState('manageUsers:removed',false),[editing,setEditing]=useState(null),[confirm,setConfirm]=useState(null);
+  const query=usePageSearch(),[role,setRole]=useViewState('manageUsers:role',''),[showRemoved,setShowRemoved]=useViewState('manageUsers:removed',false),[editing,setEditing]=useState(null),[confirm,setConfirm]=useState(null);
   const rows=(data?.users||[]).filter(u=>(showRemoved||u.status==='Active')&&(!role||u.primaryRole===role||u.secondaryRole===role)&&matches(u,query,['name','email','institute','domain']));
   async function setStatus(user,active){
     const result=await run('setUserStatus',[{id:user.id,active,version:user.version}]);
@@ -47,7 +45,6 @@ export function ManageUsers({revision,onError,busy,run,onSaved}){
     <section className="card proposal-region">
       <div className="proposal-sticky-tools"><h2>Manage Users</h2>
         <InSidebar>
-          <Search label="Search" value={query} onChange={setQuery} busy={busy}/>
           <label>Role<select aria-label="Role" value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="">All roles</option>{ROLES.map(r=><option key={r}>{r}</option>)}</select></label>
           <label className="checkbox-label"><input type="checkbox" checked={showRemoved} disabled={busy} onChange={e=>setShowRemoved(e.target.checked)}/>Show removed users</label>
         </InSidebar>
@@ -94,7 +91,7 @@ function UserEditor({user,lists,busy,onClose,onSave}){
 
 export function Assignments({revision,onError,busy,run,onSaved,onDirty}){
   const {data,loading}=useResource('getAssignments',[],revision,onError);
-  const [edits,setEdits]=useState({}),[query,setQuery]=useViewState('assignments:query',''),[domain,setDomain]=useViewState('assignments:domain',''),[unassigned,setUnassigned]=useViewState('assignments:unassigned',false);
+  const query=usePageSearch(),[edits,setEdits]=useState({}),[domain,setDomain]=useViewState('assignments:domain',''),[unassigned,setUnassigned]=useViewState('assignments:unassigned',false);
   useEffect(()=>{setEdits({});},[data]);
   const changed=Object.keys(edits).length;
   useEffect(()=>{onDirty(changed>0);},[changed,onDirty]);
@@ -129,7 +126,6 @@ export function Assignments({revision,onError,busy,run,onSaved,onDirty}){
   return <section id="assignmentsPage"><section className="card proposal-region">
     <div className="proposal-sticky-tools"><h2>Assignments</h2>
       <InSidebar>
-        <Search label="Search" value={query} onChange={setQuery} busy={busy}/>
         <label>Domain<select aria-label="Domain" value={domain} disabled={busy} onChange={e=>setDomain(e.target.value)}><option value="">All domains</option>{domains.map(d=><option key={d}>{d}</option>)}</select></label>
         <label className="checkbox-label"><input type="checkbox" checked={unassigned} disabled={busy} onChange={e=>setUnassigned(e.target.checked)}/>Only proposals without an LDC</label>
       </InSidebar>
@@ -149,7 +145,8 @@ export function Experiments({revision,onError,busy,run,onSaved,onDirty}){
   const [proposalId,setProposalId]=useViewState('experiments:proposal','');
   const list=useResource('getExperiments',[{}],revision,onError);
   const detail=useResource('getExperiments',[{proposalId}],revision,onError,!!proposalId);
-  const [items,setItems]=useState([]),[query,setQuery]=useViewState('experiments:query','');
+  const [items,setItems]=useState([]);
+  const query=usePageSearch();
   useEffect(()=>{setItems((detail.data?.experiments||[]).map(e=>({...e})));},[detail.data]);
   const original=JSON.stringify(detail.data?.experiments||[]),dirty=!!detail.data&&JSON.stringify(items)!==original;
   useEffect(()=>{onDirty(dirty);},[dirty,onDirty]);
@@ -166,7 +163,7 @@ export function Experiments({revision,onError,busy,run,onSaved,onDirty}){
       {key:'declared',label:'Declared',render:p=>p.declared??'—'},{key:'active',label:'Experiments',render:p=>p.total?`${p.active}${p.total>p.active?` (+${p.total-p.active} withdrawn)`:''}`:'None yet'},
       {key:'open',label:'Actions',sortable:false,render:p=><button className="view-action" disabled={busy} onClick={()=>choose(p.id)}>Edit experiments</button>}];
     return <section id="experimentsPage"><section className="card proposal-region">
-      <div className="proposal-sticky-tools"><h2>Experiments</h2><InSidebar><Search label="Search" value={query} onChange={setQuery} busy={busy}/></InSidebar>
+      <div className="proposal-sticky-tools"><h2>Experiments</h2>
         <p className="muted small">Choose a proposal to list, rename, reorder or withdraw its experiments.</p></div>
       {list.loading?<p role="status">Loading proposals…</p>:<Table label="Proposals" id="experimentProposalsTable" columns={columns} rows={rows}/>}
     </section></section>;

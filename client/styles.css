@@ -425,3 +425,24 @@ button.danger-text { color:var(--vl-destructive-on); }
 }
 
 .sidebar-filter-body button.selection-status-trigger { background:var(--vl-surface); color:var(--vl-text); border:1px solid var(--vl-border-input); justify-content:space-between; }
+
+/* ── Search box in the banner; collapsible Filters panel ───────────────────── */
+.topnav-search { flex:1 1 280px; max-width:420px; margin:0 24px; }
+.topnav-search input { width:100%; margin:0; padding:8px 12px 8px 36px; min-height:40px; border-radius:8px; border:1px solid rgba(255,255,255,.25);
+  background:rgba(255,255,255,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center;
+  color:#fff; font-size:15px; }
+.topnav-search input::placeholder { color:#cbd5e1; }
+.topnav-search input:focus { outline:2px solid var(--vl-primary, #E8930A); outline-offset:1px; background-color:rgba(255,255,255,.16); }
+#sidebarFilters button.nav-filters-title { display:flex; align-items:center; gap:6px; width:100%; margin:0 0 8px; padding:6px 4px; background:transparent; border:0; border-radius:6px;
+  font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--vl-navy); text-align:left; cursor:pointer; min-height:36px; }
+#sidebarFilters button.nav-filters-title:hover { background:var(--vl-tertiary); }
+#sidebarFilters button.nav-filters-title::before { content:'▸' / ''; display:inline-block; transition:transform .15s ease; font-size:11px; color:var(--vl-text-muted); }
+#sidebarFilters button.nav-filters-title[aria-expanded="true"]::before { transform:rotate(90deg); }
+#sidebarFilters .sidebar-filter-body[hidden] { display:none; }
+@media(max-width:900px){ #appHeader { flex-wrap:wrap; } .topnav-search { order:3; flex-basis:100%; max-width:none; margin:8px 0 0; } }
+.topnav-search { position:relative; }
+.topnav-search input { padding-right:40px; }
+.topnav-search input::-webkit-search-cancel-button { -webkit-appearance:none; appearance:none; display:none; }
+.topnav-search-clear { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:32px; height:32px; min-height:0; min-width:0; padding:0; margin:0;
+  border:0; border-radius:6px; background:transparent; color:#fff; font-size:20px; line-height:1; cursor:pointer; }
+.topnav-search-clear:hover { background:rgba(255,255,255,.15); }

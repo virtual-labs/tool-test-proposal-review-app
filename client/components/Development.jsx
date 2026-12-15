@@ -8,6 +8,7 @@ import {Cards,Table} from './Common.jsx';
 import {Dialog} from './Dialog.jsx';
 import {workbook,download} from '../xlsx.js';
 import {InSidebar} from './SidebarFilters.jsx';
+import {usePageSearch,matchesSearch} from './PageSearch.jsx';
 
 export const LAB_STATUS={not_planned:'Not planned',planned:'Planned',under_development:'Under Development',partially_hosted:'Partially Hosted',hosted:'Hosted',deferred:'Deferred',shelved:'Shelved'};
 const LAB_STATUS_COLOR={not_planned:'',planned:'peach',under_development:'peach',partially_hosted:'mint',hosted:'mint',deferred:'pink',shelved:'pink'};
@@ -33,11 +34,11 @@ export function LabPlanning({development,revision,onError,busy,run,onSaved,onDir
 
 function LabList({development,revision,onError,busy,onOpen}){
   const {data,loading}=useResource('getDevLabs',[],revision,onError);
-  const [query,setQuery]=useViewState('devPlanning:query',''),[institute,setInstitute]=useViewState('devPlanning:institute',''),[all,setAll]=useViewState('devPlanning:all',false),[state,setState]=useViewState('devPlanning:state','');
+  const query=usePageSearch(),[institute,setInstitute]=useViewState('devPlanning:institute',''),[all,setAll]=useViewState('devPlanning:all',false),[state,setState]=useViewState('devPlanning:state','');
   const labs=data?.labs||[];
   const institutes=[...new Set(labs.map(l=>l.institute))].sort(byText);
   const shown=labs.filter(l=>(all||l.eligible)&&(!institute||l.institute===institute)&&(!state||(state==='open'?l.plan:l.labStatus===state))
-    &&(!query||[l.id,l.name,l.domain].some(v=>v.toLowerCase().includes(query.toLowerCase()))));
+    &&matchesSearch({id:l.id,name:l.name,domain:l.domain,institute:l.institute},query));
   const eligible=labs.filter(l=>l.eligible);
   const cards=[['not_planned','Not planned'],['open','Plans in progress'],['planned','Planned'],['under_development','Under Development'],['hosted','Hosted']]
     .map(([key,label])=>({key,label,color:key==='not_planned'?'red':key==='hosted'?'mint':'peach',count:eligible.filter(l=>key==='open'?l.plan:key==='hosted'?['hosted','partially_hosted'].includes(l.labStatus):l.labStatus===key).length}));
@@ -58,7 +59,6 @@ function LabList({development,revision,onError,busy,onOpen}){
     <section className="card proposal-region">
       <div className="proposal-sticky-tools"><h2>Lab Planning</h2>
         <InSidebar>
-          <label className="admin-search">Search<input type="search" value={query} disabled={busy} placeholder="Proposal ID, lab or domain" onChange={e=>setQuery(e.target.value)}/></label>
           {development.role==='admin'&&<label>Institute<select aria-label="Institute" value={institute} disabled={busy} onChange={e=>setInstitute(e.target.value)}><option value="">All institutes</option>{institutes.map(i=><option key={i}>{i}</option>)}</select></label>}
           <label className="checkbox-label"><input type="checkbox" checked={all} disabled={busy} onChange={e=>setAll(e.target.checked)}/>Show labs that were not selected</label>
         </InSidebar>
@@ -290,7 +290,7 @@ export function AllowedLabs({development,revision,onError,busy,run,onSaved}){
 export function Developers({development,revision,onError,busy,run,onSaved}){
   const {data,loading}=useResource('getDevDevelopers',[],revision,onError);
   const admin=development.role==='admin';
-  const [form,setForm]=useState({name:'',email:'',institute:''}),[confirm,setConfirm]=useState(null),[query,setQuery]=useViewState('devDevelopers:query','');
+  const [form,setForm]=useState({name:'',email:'',institute:''}),[confirm,setConfirm]=useState(null),query=usePageSearch();
   async function add(event){
     event.preventDefault();
     const result=await run('addDevDeveloper',[form]);
@@ -301,7 +301,7 @@ export function Developers({development,revision,onError,busy,run,onSaved}){
     const result=await run('removeDevDeveloper',[{userId:d.id}]);
     if(result)onSaved(`${d.name} no longer has Lab Developer access. What they developed stays in the history.`);
   }
-  const rows=(data?.developers||[]).filter(d=>!query||[d.name,d.email,d.institute].some(v=>v.toLowerCase().includes(query.toLowerCase())));
+  const rows=(data?.developers||[]).filter(d=>matchesSearch(d,query));
   const columns=[
     {key:'name',label:'Name'},{key:'email',label:'Email'},
     ...(admin?[{key:'institute',label:'Institute'}]:[]),
@@ -320,7 +320,7 @@ export function Developers({development,revision,onError,busy,run,onSaved}){
       </form>
     </section>
     <section className="card proposal-region"><div className="proposal-sticky-tools"><h2>Lab Developers</h2>
-      <InSidebar><label className="admin-search">Search<input type="search" value={query} disabled={busy} placeholder="Name, email or institute" onChange={e=>setQuery(e.target.value)}/></label></InSidebar></div>
+</div>
       {loading?<p role="status">Loading developers…</p>:data&&(data.developers.length?<Table label="Lab Developers" id="developersTable" columns={columns} rows={rows}/>:<p className="muted">No Lab Developers yet.</p>)}
     </section>
     {confirm&&<Dialog id="removeDeveloperDialog" title={`Remove ${confirm.name}'s Lab Developer access?`} onClose={()=>setConfirm(null)} showClose={false}>
@@ -509,17 +509,17 @@ const REPORTS=[['institute','By institute'],['domain','By domain'],['lab','By la
 export function DevDashboard({development,revision,onError,busy}){
   const {data,loading}=useResource('getDevDashboard',[],revision,onError);
   const admin=development.role==='admin';
-  const [filters,setFilters]=useViewState('devDashboard:filters',{fy:'',institute:'',domain:'',set:'',status:'',query:''});
+  const [filters,setFilters]=useViewState('devDashboard:filters',{fy:'',institute:'',domain:'',set:'',status:''}),query=usePageSearch();
   const [report,setReport]=useViewState('devDashboard:report',admin?'institute':'lab');
   const set=(key,value)=>setFilters({...filters,[key]:value});
   const all=data?.experiments||[];
   const options=key=>[...new Set(all.map(e=>e[key]).filter(Boolean))].sort(byText);
   const base=all.filter(e=>(!filters.fy||e.fy===filters.fy)&&(!filters.institute||e.institute===filters.institute)&&(!filters.domain||e.domain===filters.domain)
-    &&(!filters.set||e.set===filters.set)&&(!filters.query||[e.proposalId,e.lab,e.id,e.title].some(v=>v.toLowerCase().includes(filters.query.toLowerCase()))));
+    &&(!filters.set||e.set===filters.set)&&matchesSearch({proposalId:e.proposalId,lab:e.lab,id:e.id,title:e.title,developer:e.developer,institute:e.institute,domain:e.domain},query));
   const shown=filters.status?base.filter(e=>e.status===filters.status):base;
   const totals=tally(base);
   const labs=(data?.labs||[]).filter(l=>(!filters.institute||l.institute===filters.institute)&&(!filters.domain||l.domain===filters.domain)&&(!filters.set||l.set===filters.set)
-    &&(!filters.query||[l.id,l.name].some(v=>v.toLowerCase().includes(filters.query.toLowerCase()))));
+    &&matchesSearch({id:l.id,name:l.name,institute:l.institute,domain:l.domain},query));
   const reportKey={institute:e=>e.institute,domain:e=>e.domain,lab:e=>`${e.proposalId}\u0000${e.lab}`,fy:e=>e.fy||'—'}[report];
   const reportRows=groupBy(shown,reportKey).map(([key,list])=>{const [id,lab]=key.split('\u0000');return {id:key,name:report==='lab'?lab:key,proposalId:report==='lab'?id:'',...tally(list),
     labStatus:report==='lab'?data.labs.find(l=>l.id===id)?.labStatus:''};});
@@ -549,8 +549,7 @@ export function DevDashboard({development,revision,onError,busy}){
         <label>Domain<select aria-label="Domain" value={filters.domain} onChange={e=>set('domain',e.target.value)}><option value="">All domains</option>{options('domain').map(v=><option key={v}>{v}</option>)}</select></label>
         <label>Set<select aria-label="Set" value={filters.set} onChange={e=>set('set',e.target.value)}><option value="">All sets</option>{options('set').map(v=><option key={v}>{v}</option>)}</select></label>
         <label>Status<select aria-label="Status" value={filters.status} onChange={e=>set('status',e.target.value)}><option value="">All statuses</option>{data.statuses.map(s=><option key={s.code} value={s.code}>{s.label}</option>)}</select></label>
-        <label className="admin-search">Lab or experiment<input type="search" value={filters.query} placeholder="Proposal ID, lab or EXP ID" onChange={e=>set('query',e.target.value)}/></label>
-        <button className="secondary compact" disabled={busy} onClick={()=>setFilters({fy:'',institute:'',domain:'',set:'',status:'',query:''})}>Clear filters</button>
+        <button className="secondary compact" disabled={busy} onClick={()=>setFilters({fy:'',institute:'',domain:'',set:'',status:''})}>Clear filters</button>
       </InSidebar>
       <div className="admin-toolbar"><div className="toolbar-buttons">
           <button id="exportDevBtn" className="compact" disabled={busy||!shown.length} onClick={exportExcel}>Export to Excel</button></div>
@@ -567,18 +566,18 @@ export function DevDashboard({development,revision,onError,busy}){
     </section>
     <section className="card proposal-region"><div className="proposal-sticky-tools"><h2>Reports</h2>
       <div className="report-tabs" role="tablist">{REPORTS.filter(([key])=>admin||key!=='institute').map(([key,label])=><button key={key} role="tab" aria-selected={report===key} className={`secondary compact${report===key?' active-tab':''}`} onClick={()=>setReport(key)}>{label}</button>)}</div></div>
-      <Table label={`Report ${REPORTS.find(r=>r[0]===report)[1]}`} id="devReportTable" className="dev-report-table" defaultSort={{key:'',direction:0}}
+      <Table label={`Report ${REPORTS.find(r=>r[0]===report)[1]}`} id="devReportTable" searchable={false} className="dev-report-table" defaultSort={{key:'',direction:0}}
         columns={[...(report==='lab'?[{key:'proposalId',label:'Proposal ID'},{key:'name',label:'Lab'},{key:'labStatus',label:'Lab Status',render:r=><Pill tone={LAB_STATUS_COLOR[r.labStatus]}>{LAB_STATUS[r.labStatus]}</Pill>}]
           :[{key:'name',label:{institute:'Institute',domain:'Domain',fy:'Financial Year'}[report]}]),...countColumns]} rows={reportRows}/>
     </section>
     <section className="card"><h2>Deferred and shelved</h2>
-      {parked.length?<Table label="Deferred and shelved" id="parkedTable" stickyHeader={false} columns={[{key:'id',label:'Experiment',render:e=><>{e.id}<br/><span className="muted small">{e.title}</span></>},
+      {parked.length?<Table label="Deferred and shelved" id="parkedTable" searchable={false} stickyHeader={false} columns={[{key:'id',label:'Experiment',render:e=><>{e.id}<br/><span className="muted small">{e.title}</span></>},
         {key:'lab',label:'Lab',render:e=><>{e.lab}<br/><span className="muted small">{e.proposalId} · {e.institute}</span></>},{key:'fy',label:'Year'},
         {key:'statusLabel',label:'Status',render:e=><StatusPill code={e.status} label={e.statusLabel}/>},{key:'reason',label:'Reason'},{key:'changedAt',label:'Since',render:e=>shortDate(e.changedAt)}]} rows={parked}/>
-        :<p className="muted">No experiments are deferred or shelved{filters.fy||filters.institute||filters.domain||filters.set||filters.query?' for these filters':''}.</p>}
+        :<p className="muted">No experiments are deferred or shelved{filters.fy||filters.institute||filters.domain||filters.set||query?' for these filters':''}.</p>}
     </section>
     <section className="card proposal-region"><div className="proposal-sticky-tools"><h2>Experiments ({shown.length})</h2></div>
-      <Table label="Experiments in development" id="devExperimentsTable" columns={[{key:'id',label:'Experiment ID'},{key:'title',label:'Experiment'},
+      <Table label="Experiments in development" id="devExperimentsTable" searchable={false} columns={[{key:'id',label:'Experiment ID'},{key:'title',label:'Experiment'},
         {key:'lab',label:'Lab',render:e=><>{e.lab}<br/><span className="muted small">{e.proposalId}</span></>},...(admin?[{key:'institute',label:'Institute'}]:[]),{key:'domain',label:'Domain'},
         {key:'fy',label:'Year'},{key:'statusLabel',label:'Status',render:e=><StatusPill code={e.status} label={e.statusLabel}/>},{key:'developer',label:'Developer'},
         {key:'changedAt',label:'Last change',render:e=>shortDate(e.changedAt)}]} rows={shown}/>
