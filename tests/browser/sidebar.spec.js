@@ -59,3 +59,14 @@ test('the search box has a clear button',async({page,request})=>{
  await search.fill('A_P1');await page.getByRole('button',{name:'Clear search'}).click();await expect(search).toHaveValue('');
  await search.fill('A_P1');await page.screenshot({path:'test-results/search-clear.png',clip:{x:0,y:0,width:1280,height:80}});
 });
+
+test('Refresh is a button in the banner, with when the data was last loaded',async({page,request})=>{
+ await request.post('/__test/reset');await login(page,'admin@example.com');await page.setViewportSize({width:1440,height:900});
+ const refresh=page.getByRole('button',{name:'Refresh data'});
+ await expect(page.locator('#appHeader #refreshBtn')).toBeVisible();await expect(page.locator('#appSidebar #refreshBtn')).toHaveCount(0);
+ await expect(page.locator('.topnav-updated')).toHaveText('Updated just now');
+ await refresh.click();await expect(page.locator('.topnav-updated')).toHaveText('Updated just now');
+ await page.screenshot({path:'test-results/banner-refresh.png',clip:{x:0,y:0,width:1440,height:70}});
+ await page.setViewportSize({width:390,height:844});await expect(refresh).toBeInViewport();
+ await page.screenshot({path:'test-results/banner-refresh-mobile.png',clip:{x:0,y:0,width:390,height:200}});
+});
